@@ -512,6 +512,10 @@ a.mini{text-decoration:none;display:inline-flex;align-items:center}
 .mini.perigo-cheio{background:var(--err);border-color:var(--err);color:var(--bg)}
 .confirma{display:grid;gap:8px;border:1px solid var(--err);border-radius:10px;padding:10px;font-size:.9375rem}
 .aviso-ok{margin:0;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok-fg);font-weight:600;font-size:.9375rem}
+.rc-entregues{display:grid;gap:8px;margin-top:18px}
+.rc-ent-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);min-width:0}
+.rc-ent-item .sub{color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+.toast .mini{margin-left:10px;vertical-align:middle}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
 body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalvar{opacity:.6;pointer-events:none}
 
@@ -882,6 +886,7 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
     <p class="err" id="rcErro" role="alert" hidden></p>
     <div class="kpis kpis-4" id="rcResumo"></div>
     <div class="rc-lista" id="rcLista"></div>
+    <section class="rc-entregues" id="rcEntregues" aria-label="Entregues nos últimos dias" hidden></section>
     <p class="aviso-ok toast" id="rcAviso" role="status" hidden></p>
   </section>
 </main>
@@ -4217,11 +4222,13 @@ function linhasWhatsAgenda(a) {
 
 /* ---------- Aba Recebidos: carros na oficina ---------- */
 
-const RC = { dados: null, erro: "", pronto: null, form: null, entregar: null, ocupado: false };
+const RC = { dados: null, erro: "", pronto: null, form: null, entregar: null, ocupado: false, entregues: [], verEntregues: false, desfazerAviso: null };
 
 async function rcCarregar() {
   $("#recebidos").classList.add("carregando");
   $("#rcErro").hidden = true;
+  // Ao mesmo tempo: os entregues dos últimos dias (para desfazer uma entrega marcada sem querer).
+  const historico = agendaPedir("agenda_historico").catch(() => null);
   try {
     const d = await agendaPedir("agenda_recebidos");
     if (d && d.ok && Array.isArray(d.recebidos)) RC.dados = d;
@@ -4231,6 +4238,12 @@ async function rcCarregar() {
     mostrarErro($("#rcErro"), MSG_REDE);
   } finally {
     $("#recebidos").classList.remove("carregando");
+  }
+  const h = await historico;
+  if (h && h.ok && Array.isArray(h.agendamentos)) {
+    const limite = somaDias(h.hoje || hojeAqui(), -3);
+    RC.entregues = h.agendamentos.filter(a => a.sit === "entregue" && String(a.entregueEm || "").slice(0, 10) >= limite)
+      .sort((x, y) => (x.entregueEm < y.entregueEm ? 1 : x.entregueEm > y.entregueEm ? -1 : 0));
   }
   rcDesenhar();
 }
@@ -4264,6 +4277,7 @@ function rcDesenhar() {
       : "O leitor de placas está desligado: a chegada e a saída não estão sendo marcadas sozinhas. Marquem aqui no painel.";
   }
   desenharFora(d);
+  desenharEntregues();
   if (!d) {
     $("#rcResumo").replaceChildren();
     return lista.replaceChildren(RC.erro ? "" : el("p", { class: "nota" }, "Carregando os carros…"));
@@ -4325,6 +4339,37 @@ async function agendarDaCamera(f) {
   abrirAba("agenda");
   await abrirDia(hoje, "form", null, { placa: f.placa, quando: f.primeira });
 }
+
+// Entregues nos últimos 3 dias, recolhidos: "Desfazer entregue" quando alguém marcou sem querer (o carro volta para Recebidos).
+function desenharEntregues() {
+  const caixa = $("#rcEntregues");
+  const lista = RC.entregues || [];
+  caixa.hidden = !lista.length;
+  if (!lista.length) return caixa.replaceChildren();
+  const itens = RC.verEntregues ? lista.map(a => el("div", { class: "rc-ent-item", "data-rc-entregue": a.id },
+    el("div", {}, el("b", {}, a.cliente),
+      el("div", { class: "sub" }, `${a.carro}${a.placa ? ` · ${a.placa}` : ""} · entregue ${quandoTexto(a.entregueEm)}` +
+        (a.restante === "pendente" ? " · pagamento pendente" : a.restante === "pago" ? " · pagou tudo" : ""))),
+    el("button", { type: "button", class: "mini", "data-rc-desfazer": a.id }, "Desfazer entregue"))) : [];
+  caixa.replaceChildren(botaoVerMais(RC.verEntregues ? "Esconder os entregues" : `Entregues nos últimos 3 dias (${lista.length})`, RC.verEntregues,
+    { "data-rc-ver-entregues": "", "aria-expanded": String(RC.verEntregues) }), ...itens);
+}
+
+function desfazerEntrega(a) {
+  return rcAcao("agenda_entregue", { id: a.id, desfazer: true }, `Desfeito: o carro de ${a.cliente} voltou para Recebidos.`, a.id);
+}
+
+$("#rcEntregues").addEventListener("click", e => {
+  if (e.target.closest("[data-rc-ver-entregues]")) {
+    RC.verEntregues = !RC.verEntregues;
+    desenharEntregues();
+    return focar("[data-rc-ver-entregues]");
+  }
+  const b = e.target.closest("[data-rc-desfazer]");
+  if (!b || RC.ocupado) return;
+  const a = RC.entregues.find(x => x.id === b.dataset.rcDesfazer);
+  if (a) desfazerEntrega(a);
+});
 
 // Resposta do cliente ao último aviso de carro pronto.
 const respostaAtual = a => (a.wa && a.wa.resposta && a.wa.pronto && a.wa.resposta.em >= a.wa.pronto.em ? a.wa.resposta : null);
@@ -4445,7 +4490,8 @@ function rcFocar(sel) {
   if (alvo) alvo.focus();
 }
 
-async function rcAcao(acao, extra, msgOk, id) {
+// "desfazer": o carro que acabou de ser entregue (a mensagem ganha o botão "Desfazer").
+async function rcAcao(acao, extra, msgOk, id, desfazer) {
   if (RC.ocupado) return;
   RC.ocupado = true;
   document.body.classList.add("salvando");
@@ -4461,7 +4507,7 @@ async function rcAcao(acao, extra, msgOk, id) {
         RC.dados = d;
         rcDesenhar();
       } else await rcCarregar();
-      rcAviso(typeof msgOk === "function" ? msgOk(d) : msgOk);
+      rcAviso(typeof msgOk === "function" ? msgOk(d) : msgOk, desfazer);
     } else if (d && d.erro === "senha") sair("A senha mudou. Entre de novo.");
     else {
       RC.ocupado = false;
@@ -4479,13 +4525,22 @@ async function rcAcao(acao, extra, msgOk, id) {
 }
 
 let rcAvisoTimer;
-function rcAviso(msg) {
+function rcAviso(msg, desfazer) {
   const alvo = $("#rcAviso");
-  alvo.textContent = msg;
+  alvo.replaceChildren(msg, ...(desfazer ? [el("button", { type: "button", class: "mini", "data-rc-desfazer-aviso": "" }, "Desfazer")] : []));
   alvo.hidden = false;
+  RC.desfazerAviso = desfazer || null;
   clearTimeout(rcAvisoTimer);
-  rcAvisoTimer = setTimeout(() => { alvo.hidden = true; }, 5000);
+  rcAvisoTimer = setTimeout(() => { alvo.hidden = true; RC.desfazerAviso = null; }, desfazer ? 12000 : 5000);
 }
+
+$("#rcAviso").addEventListener("click", e => {
+  if (!e.target.closest("[data-rc-desfazer-aviso]") || !RC.desfazerAviso || RC.ocupado) return;
+  const a = RC.desfazerAviso;
+  RC.desfazerAviso = null;
+  $("#rcAviso").hidden = true;
+  desfazerEntrega(a);
+});
 
 $("#rcLista").addEventListener("click", e => {
   const b = e.target.closest("[data-rc]");
@@ -4518,7 +4573,8 @@ $("#rcLista").addEventListener("click", e => {
   if (acao === "entregue-pago" || acao === "entregue-pendente") {
     const pago = acao === "entregue-pago";
     return rcAcao("agenda_entregue", { id: a.id, restantePago: pago },
-      pago ? `Carro de ${a.cliente} entregue. Saiu da lista de recebidos.` : `Carro de ${a.cliente} entregue com pagamento pendente (aparece na agenda em vermelho).`, a.id);
+      pago ? `Carro de ${a.cliente} entregue. Saiu da lista de recebidos.` : `Carro de ${a.cliente} entregue com pagamento pendente (aparece na agenda em vermelho).`, a.id,
+      { id: a.id, cliente: a.cliente });
   }
 });
 
