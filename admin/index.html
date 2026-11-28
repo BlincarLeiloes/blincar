@@ -4739,8 +4739,26 @@ $("#clBaixar").addEventListener("click", () => {
 
 /* ---------- Câmera do portão: leitor de placas no computador da oficina ---------- */
 
-const CAM = { dados: null, erro: "", aviso: "", ocupado: false, trocar: false };
+const CAM = { dados: null, dadosEm: 0, erro: "", aviso: "", ocupado: false, trocar: false };
 const LEITOR_ZIP = new URL("../leitor-placas.zip", location.href).href;
+// A versão mais nova do leitor (a do leitor-placas.zip): o painel avisa quando o computador da oficina está com uma mais velha.
+const VERSAO_LEITOR = "1.5";
+const leitorAntigo = v => {
+  const a = String(v || "").split(".").map(Number), b = VERSAO_LEITOR.split(".").map(Number);
+  return !!v && (a[0] - b[0] || (a[1] || 0) - b[1]) < 0;
+};
+// Minutos entre duas horas da planilha ("aaaa-mm-dd hh:mm").
+const minutosEntre = (a, b) => (Date.parse(`${String(b).slice(0, 10)}T${String(b).slice(11, 16)}:00Z`) -
+  Date.parse(`${String(a).slice(0, 10)}T${String(a).slice(11, 16)}:00Z`)) / 60000;
+// Há quantos minutos o leitor deu o último sinal (ele avisa a cada 5 minutos). null se não dá para saber.
+function minutosSemSinal() {
+  const d = CAM.dados;
+  if (!d || !d.leitor || !d.leitor.em || !d.agora) return null;
+  const m = minutosEntre(d.leitor.em, d.agora) + (Date.now() - CAM.dadosEm) / 60000;
+  return isNaN(m) ? null : m;
+}
+// O leitor avisa a cada 5 minutos: passou de 7 sem notícia, ele parou (a planilha só diz "desligado" depois de 12).
+const leitorSumiu = () => (minutosSemSinal() || 0) > 7;
 
 async function abrirCamera() {
   CAM.erro = "";
@@ -4758,6 +4776,7 @@ async function camPedir(acao, extra) {
     const d = await agendaPedir(acao, extra || {});
     if (d && d.ok && "ligada" in d) {
       CAM.dados = d;
+      CAM.dadosEm = Date.now();
       if (d.config) {
         baixarConfigLeitor(d.config);
         CAM.aviso = "Baixamos o arquivo config-blincar.json. Ele vai para o computador da oficina, junto com o leitor (veja o LEIA-ME do leitor).";
@@ -4786,6 +4805,8 @@ function baixarConfigLeitor(c) {
 function situacaoLeitor(d) {
   const l = d.leitor;
   if (!l) return el("span", { class: "sub" }, "O leitor ainda não deu sinal. Depois de instalar no computador, ele avisa aqui a cada 5 minutos.");
+  if (d.online && leitorSumiu()) return el("span", { class: "err-txt" }, `Sem sinal do leitor desde ${quandoWA(l.em)} (ele avisa a cada 5 minutos): ` +
+    "o computador da oficina desligou, dormiu (tampa fechada?), ficou sem internet ou o leitor foi fechado.");
   if (d.online && l.camera && l.fps && l.fps < 4) return el("span", { class: "err-txt" }, `Ligado, mas a câmera chega devagar no computador ` +
     `(${String(l.fps).replace(".", ",")} imagens por segundo; o normal é 8 ou mais): o computador da oficina pode estar lento ou ocupado com outros programas. ` +
     `Último sinal em ${quandoWA(l.em)}.`);
@@ -4817,7 +4838,10 @@ function desenharCamera() {
     passo(!!d.leitor, "Leitor de placas no computador",
       el("span", { class: "sub" }, "Baixe o leitor no computador da oficina (Windows), descompacte e siga o LEIA-ME de dentro dele. Ele acha a câmera na rede sozinho."),
       el("div", { class: "ag-acoes" }, el("a", { class: "mini", href: LEITOR_ZIP, download: "" }, "Baixar o leitor de placas"))),
-    passo(!!(d.online && d.leitor && d.leitor.camera), "Funcionando", situacaoLeitor(d))));
+    passo(!!(d.online && d.leitor && d.leitor.camera && !leitorSumiu()), "Funcionando", situacaoLeitor(d),
+      ...(d.leitor && leitorAntigo(d.leitor.versao) ? [el("span", { class: "sub", "data-leitor-velho": "" },
+        `Tem versão nova do leitor (${VERSAO_LEITOR}; o computador está com a ${d.leitor.versao}). No computador da oficina: rode o parar.bat, ` +
+        "baixe o leitor de novo (botão acima), descompacte por cima da pasta antiga (substituir tudo) e dê dois cliques no iniciar-escondido.vbs.")] : []))));
   if (d.leitor && d.leitor.modo) corpo.push(el("p", { class: "nota" }, d.leitor.modo === "mao"
     ? "Modo: placa mostrada na mão. Segure a placa perto da câmera, no lugar marcado (marcar-ponto.bat), até o computador apitar. " +
       "Carro da agenda que ainda não chegou fica recebido; carro que já está na oficina ganha a pergunta \"Está pronto?\" em Recebidos; " +
@@ -5059,10 +5083,15 @@ async function pedirAV() {
     }
     const desligado = !d.leitorOnline && !VIVO.foto && Date.now() - VIVO.inicio > 12000;
     const atrasada = VIVO.foto && d.fotoIdade != null && d.fotoIdade > 8;
-    if (desligado) $("#avVazio").textContent = "Sem imagem: o computador da oficina está desligado, sem internet ou o leitor de placas está fechado.";
+    const motivo = desligado ? semAoVivo() : null;
+    if (desligado) {
+      $("#avVazio").textContent = motivo.tela;
+      // Sem o ao vivo: confere de minuto em minuto o sinal do leitor (para dizer se é o computador ou só o ao vivo).
+      if (!CAM.ocupado && !CAM.trocar && Date.now() - CAM.dadosEm > 60000) camPedir("agenda_camera");
+    }
     situacaoAV(!d.ligada ? "A câmera ainda não foi ligada: toque em \"Ligar a câmera\", aqui embaixo."
       : VIVO.video ? "Ao vivo (vídeo direto do computador da oficina)."
-      : desligado ? "O leitor de placas não está respondendo."
+      : desligado ? motivo.texto
       : atrasada ? `A imagem está chegando atrasada (de uns ${d.fotoIdade} segundos atrás): a internet da oficina ou o computador de lá está lento.`
       : VIVO.foto ? (VIVO.travou ? "O vídeo direto travou: mostrando imagens (umas duas por segundo) enquanto isso."
         : VIVO.pc ? "Imagens ao vivo. Tentando o vídeo direto…" : "Imagens ao vivo (o vídeo direto não conectou nesta rede).")
@@ -5070,6 +5099,22 @@ async function pedirAV() {
   } else if (d) {
     situacaoAV(d.mensagem || MSG_VERSAO);
   }
+}
+
+// Por que o ao vivo não chega, pelo último sinal do leitor (o sinal vem a cada 5 minutos; o ao vivo pergunta a cada 4 segundos).
+function semAoVivo() {
+  const l = CAM.dados && CAM.dados.leitor;
+  const m = minutosSemSinal();
+  if (l && m != null && m <= 7) return {
+    texto: `O leitor deu sinal às ${l.em.slice(11, 16)}, mas o ao vivo dele não está respondendo.`,
+    tela: "Sem imagem: o leitor está ligado, mas o ao vivo dele não responde. No computador da oficina, rode o parar.bat e depois " +
+      "o iniciar-escondido.vbs (ou reinicie o computador)." + (leitorAntigo(l.versao) ? ` E atualize o leitor: está na versão ${l.versao}, a nova é a ${VERSAO_LEITOR} (veja aqui embaixo).` : "")
+  };
+  if (l && m != null) return {
+    texto: `O leitor não dá sinal desde ${quandoWA(l.em)}.`,
+    tela: "Sem imagem: o computador da oficina desligou, dormiu (tampa fechada?), ficou sem internet ou o leitor foi fechado."
+  };
+  return { texto: "O leitor de placas não está respondendo.", tela: "Sem imagem: o computador da oficina está desligado, sem internet ou o leitor de placas está fechado." };
 }
 
 function pararAoVivo(avisar = true) {
@@ -5393,7 +5438,7 @@ function criarDemo() {
   const textoEntrada = "Olá, {{1}}! Aqui é da Blin Car. Recebemos a sua entrada de {{2}} para o serviço do seu {{3}}. Obrigado pela confiança!\n\n" +
     "Orçamento total: {{4}}\nJá pago (sinal + entrada): {{5}}\nFalta pagar: {{6}}\n\nQualquer dúvida, é só responder esta mensagem.";
   const textoLembrete = "Olá, {{1}}! Aqui é da Blin Car. Passando para lembrar que o seu {{2}} está agendado para {{3}}. Endereço: Rua da Separação, Lt 17, Qd 23, Vilar dos Teles, São João de Meriti - RJ (próximo ao 21º BPM). Você confirma que vai trazer o carro?";
-  const leitorDemo = () => ({ em: agora(), camera: true, versao: "1.2", erro: "", modo: "mao" });
+  const leitorDemo = () => ({ em: agora(), camera: true, versao: VERSAO_LEITOR, erro: "", modo: "mao" });
   const camDemo = extra => {
     const renato = comSit().find(a => a.cliente === "Renato (exemplo)");
     const tiago = comSit().find(a => a.cliente === "Tiago (exemplo)");

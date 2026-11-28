@@ -40,7 +40,7 @@ from pathlib import Path
 
 import placas
 
-VERSAO = "1.4"
+VERSAO = "1.5"
 PASTA = Path(__file__).resolve().parent
 ARQ_CONFIG = PASTA / "config-blincar.json"
 ARQ_FILA = PASTA / "fila.jsonl"
@@ -176,6 +176,7 @@ class Envio(threading.Thread):
     def __init__(self, cfg, estado):
         super().__init__(daemon=True)
         self.cfg, self.estado = cfg, estado
+        self.name = "envio para a planilha"
         self.fila = queue.Queue()
         self.parar = threading.Event()
         self.chave_errada = False
@@ -486,6 +487,28 @@ def _win():
     return u, g
 
 
+def manter_acordado():
+    """Windows: o computador não dorme sozinho enquanto o leitor roda (a tela pode apagar, não tem problema).
+    Vale enquanto o leitor estiver ligado. Fechar a tampa do notebook ainda faz dormir (veja o manter-ligado.bat)."""
+    if not windows():
+        return
+    try:  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED, na parte principal do leitor (que roda o tempo todo)
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+    except Exception:
+        pass
+
+
+def aviso_erro(vistos, e, segundos=600):
+    """True se esse erro ainda não foi anotado nos últimos 10 minutos (o mesmo erro a cada imagem lotaria o leitor.log)."""
+    chave = f"{type(e).__name__}: {e}"[:300]
+    agora = time.time()
+    if agora - vistos.get(chave, 0) < segundos:
+        return False
+    vistos[chave] = agora
+    return True
+
+
 def preparar_tela(acordado=True):
     """Windows: imagem no tamanho real (sem a escala de 125%/150%) e a tela sem apagar enquanto o leitor roda."""
     if not windows():
@@ -684,7 +707,7 @@ class Camera(threading.Thread):
     """Lê a câmera sem parar e guarda só a imagem mais nova (assim a leitura nunca fica atrasada)."""
 
     def __init__(self, url, estado):
-        super().__init__(daemon=True)
+        super().__init__(daemon=True, name="câmera")
         self.url, self.estado = url, estado
         self.trava = threading.Lock()
         self.quadro = None
@@ -797,7 +820,7 @@ class AoVivo(threading.Thread):
 
     def __init__(self, cfg, pegar):
         """pegar(): (imagem mais nova da câmera, hora em que ela chegou)."""
-        super().__init__(daemon=True)
+        super().__init__(daemon=True, name="ao vivo")
         self.cfg, self.pegar = cfg, pegar
         self.parar = threading.Event()
         self.n = 0
@@ -810,7 +833,8 @@ class AoVivo(threading.Thread):
         self.mandar_fotos = False
         # HD: alguém no painel ligou o botão HD (imagem de 1280 em vez de 640).
         self.hd = False
-        threading.Thread(target=self._segundo_envio, daemon=True).start()
+        self.erros = {}
+        threading.Thread(target=self._segundo_envio, daemon=True, name="ao vivo (imagens)").start()
 
     def _com_foto(self, corpo):
         img, quando = self.pegar()
@@ -828,49 +852,73 @@ class AoVivo(threading.Thread):
             if not self.mandar_fotos:
                 self.parar.wait(0.3)
                 continue
+            inicio = time.time()
             try:
                 r = enviar(self.cfg, self._com_foto({"acao": "camera_ao_vivo"}), tempo=20)
                 self.mandar_fotos = bool(r.get("ok") and r.get("ver") and r.get("fotos", True))
                 self.hd = bool(r.get("hd"))
             except Exception:
                 self.parar.wait(3)
+            # No máximo 5 imagens por segundo por aqui (a planilha leva ~1 segundo para responder; isso é só um freio).
+            self.parar.wait(max(0.0, 0.2 - (time.time() - inicio)))
 
     def run(self):
-        respostas, sessoes, ver, falhas = [], [], False, 0
+        respostas, falhas, recusa = [], 0, None
         while not self.parar.is_set():
-            corpo = {"acao": "camera_ao_vivo"}
-            if self.mandar_fotos:
-                self._com_foto(corpo)
-            if respostas:
-                corpo["respostas"] = respostas
+            # Nenhum erro derruba o ao vivo: anota no leitor.log e tenta de novo.
             try:
-                r = enviar(self.cfg, corpo, tempo=20)
+                corpo = {"acao": "camera_ao_vivo"}
+                if self.mandar_fotos:
+                    self._com_foto(corpo)
+                if respostas:
+                    corpo["respostas"] = respostas
+                try:
+                    r = enviar(self.cfg, corpo, tempo=20)
+                except Exception as e:
+                    falhas += 1
+                    if falhas == 3:
+                        log.info(f"O ao vivo não está conseguindo falar com a planilha ({e}). Continuo tentando.")
+                    self.parar.wait(min(15, 3 * falhas))
+                    continue
+                if falhas >= 3:
+                    log.info("O ao vivo voltou a falar com a planilha.")
                 respostas, falhas = [], 0
-            except Exception:
-                falhas += 1
-                self.parar.wait(min(60, 5 * falhas))
-                continue
-            if not r.get("ok"):
+                if not r.get("ok"):
+                    self.mandar_fotos = False
+                    erro = str(r.get("erro") or "sem motivo")
+                    if erro != recusa:
+                        recusa = erro
+                        if erro == "chave":
+                            log.info("O ao vivo: a planilha não aceitou a chave. No painel, aba Câmera > \"Baixar a configuração de novo\".")
+                        else:
+                            log.info(f"O ao vivo: a planilha recusou o pedido (erro: {erro}). Confira se o Codigo.gs mais novo "
+                                     "está colado e implantado (Implantar > Gerenciar implantações > Nova versão).")
+                    self.parar.wait(30)
+                    continue
+                if recusa is not None:
+                    log.info("A planilha voltou a aceitar o ao vivo.")
+                    recusa = None
+                ver, sessoes = bool(r.get("ver")), list(r.get("sessoes") or [])
+                # O painel é quem sabe se o vídeo direto está passando de verdade (às vezes conecta e trava).
+                self.mandar_fotos = ver and bool(r.get("fotos", not (sessoes and all(s in self.ligadas for s in sessoes))))
+                self.hd = bool(r.get("hd"))
+                self._fechar_menos(sessoes)
+                for o in r.get("ofertas") or []:
+                    sdp = self._responder(str(o.get("sessao", "")), str(o.get("sdp", "")))
+                    if sdp:
+                        respostas.append({"sessao": o["sessao"], "sdp": sdp})
+                if respostas:
+                    continue
+                self.parar.wait(0.25 if ver else 4)
+            except Exception as e:
+                if aviso_erro(self.erros, e):
+                    log.exception("Erro no ao vivo (ele continua funcionando):")
                 self.mandar_fotos = False
-                self.parar.wait(60)
-                continue
-            ver, sessoes = bool(r.get("ver")), list(r.get("sessoes") or [])
-            # O painel é quem sabe se o vídeo direto está passando de verdade (às vezes conecta e trava).
-            self.mandar_fotos = ver and bool(r.get("fotos", not (sessoes and all(s in self.ligadas for s in sessoes))))
-            self.hd = bool(r.get("hd"))
-            self._fechar_menos(sessoes)
-            for o in r.get("ofertas") or []:
-                sdp = self._responder(str(o.get("sessao", "")), str(o.get("sdp", "")))
-                if sdp:
-                    respostas.append({"sessao": o["sessao"], "sdp": sdp})
-            if respostas:
-                continue
-            if ver:
-                self.parar.wait(0.25)
-            else:
-                self.parar.wait(4)
+                self.parar.wait(5)
         self.mandar_fotos = False
         self._fechar_menos([])
+        if self.loop is not None:
+            self.loop.call_soon_threadsafe(self.loop.stop)
 
     def _no_loop(self, coro, tempo=30):
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout=tempo)
@@ -1095,21 +1143,34 @@ def rodar(cfg):
         raise SystemExit("Ainda não sei o endereço da câmera. Rode o procurar-camera.bat primeiro "
                          "(ou o usar-cms.bat, para ler as placas na janela do CMS of EseeCloud).")
     _CMS["programa"] = cfg.get("cms_programa", "")
+    trava = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        trava = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         trava.bind(("127.0.0.1", PORTA_TRAVA))
     except OSError:
+        trava.close()
         raise SystemExit("O leitor já está ligado neste computador.")
+    manter_acordado()
+    partes = {}
+    try:
+        _rodar(cfg, partes)
+    finally:
+        # Desliga as partes que estavam rodando (depois de um erro, o leitor religa do zero).
+        for p in list(partes.values()):
+            if p is not None:
+                p.parar.set()
+        trava.close()
 
+
+def _rodar(cfg, atual):
+    """atual: as partes do leitor que estão rodando (câmera, envio, ao vivo)."""
     log.info(f"Leitor de placas Blin Car {VERSAO} ligando...")
     estado = {"camera_ok": False, "camera_erro": "Conectando na câmera..."}
-    envio = Envio(cfg, estado)
+    envio = atual["envio"] = Envio(cfg, estado)
     envio.start()
-    cam = Camera(cfg["camera"], estado)
+    cam = atual["cam"] = Camera(cfg["camera"], estado)
     cam.start()
-    atual = {"cam": cam}
     # O ao vivo já funciona enquanto a leitura de placas carrega (leva uns segundos).
-    aovivo = AoVivo(cfg, lambda: atual["cam"].ultimo()) if cfg.get("ao_vivo", True) else None
+    aovivo = atual["aovivo"] = AoVivo(cfg, lambda: atual["cam"].ultimo()) if cfg.get("ao_vivo", True) else None
     if aovivo:
         aovivo.start()
     alpr = carregar_alpr(cfg)
@@ -1120,7 +1181,7 @@ def rodar(cfg):
     # Modo "mao": a placa segurada um instante, sem precisar andar. Conta (e apita) na 3ª leitura, com a placa ainda
     # na mão. A mesma placa vista no ponto nos 10 minutos antes não conta de novo (placa largada ali, carro parado).
     maos = placas.Passagens(pausa=float(cfg.get("segundos_mao", 2)), min_leituras=2, conf_sozinha=0.97, duracao_max=20)
-    avisos_pequena, vistas_mao = {}, {}
+    avisos_pequena, vistas_mao, erros_imagem = {}, {}, {}
     intervalo = 1.0 / max(0.5, float(cfg["analises_por_segundo"]))
     ultimo_mov = 0.0
     ultima_limpeza = 0.0
@@ -1150,41 +1211,52 @@ def rodar(cfg):
                     cam = Camera(cfg["camera"], estado)
                     cam.start()
                     atual["cam"] = cam
+                # O ao vivo não deveria parar nunca; se parou mesmo assim, liga de novo.
+                if aovivo and not aovivo.is_alive():
+                    log.info("O ao vivo tinha parado. Ligando de novo.")
+                    aovivo.parar.set()
+                    aovivo = atual["aovivo"] = AoVivo(cfg, aovivo.pegar)
+                    aovivo.start()
             quadro, quando = cam.ultimo()
-            if quadro is not None and quando != ultimo_quadro:
-                ultimo_quadro = quando
-                modo_mao = cfg.get("contar", "mao") == "mao"
-                # Modo "mao": olha só o ponto onde mostram a placa; modo "carros": a área por onde os carros passam.
-                parte, x0, y0 = recortar(quadro, (cfg.get("ponto") or []) if modo_mao else cfg["area"])
-                if mov.mexeu(parte):
-                    ultimo_mov = inicio
-                # Lê enquanto algo se mexe e mais 3 segundos depois.
-                if inicio - ultimo_mov <= 3:
-                    for placa, conf, (x1, y1, x2, y2) in ler_placas(alpr, parte, cfg["confianca_minima"]):
-                        caixa = (x1 + x0, y1 + y0, x2 + x0, y2 + y0)
-                        if not modo_mao:
-                            passagens.adicionar(placa, conf, x2 - x1, inicio, (quadro, caixa, datetime.now()), caixa)
-                            continue
-                        sim, motivo = na_mao(caixa, quadro.shape[:2], cfg)
-                        if sim:
-                            alvo = maos.adicionar(placa, conf, x2 - x1, inicio, (quadro, caixa, datetime.now()), caixa)
-                            if alvo is not None:
-                                chave_m = placas.mercosul(alvo["leituras"][0][0])
-                                if "antes" not in alvo:
-                                    alvo["antes"] = vistas_mao.get(chave_m, 0)
-                                vistas_mao[chave_m] = inicio
-                                if not alvo.get("contou") and len(alvo["leituras"]) >= 3:
-                                    alvo["contou"] = True
-                                    placa_v, conf_v = placas.votar(alvo["leituras"])
-                                    if inicio - alvo["antes"] > 600:
-                                        mao_prontas.append({"placa": placa_v, "confianca": round(conf_v, 3), "leituras": len(alvo["leituras"]),
-                                                            "direcao": "", "inicio": alvo["inicio"], "fim": inicio, "melhor": alvo["melhor"], "mao": True})
-                                    else:
-                                        log.info(f"Placa {placa_v} mostrada de novo: ela já foi vista aqui há pouco (menos de 10 minutos), não conta outra vez.")
-                        elif motivo == "pequena" and inicio - avisos_pequena.get(placa, 0) > 60:
-                            avisos_pequena[placa] = inicio
-                            log.info(f"Placa {placa} vista, mas pequena ({round(100 * (x2 - x1) / quadro.shape[1])}% da imagem): "
-                                     "para contar, mostre a placa mais perto da câmera.")
+            try:
+                if quadro is not None and quando != ultimo_quadro:
+                    ultimo_quadro = quando
+                    modo_mao = cfg.get("contar", "mao") == "mao"
+                    # Modo "mao": olha só o ponto onde mostram a placa; modo "carros": a área por onde os carros passam.
+                    parte, x0, y0 = recortar(quadro, (cfg.get("ponto") or []) if modo_mao else cfg["area"])
+                    if mov.mexeu(parte):
+                        ultimo_mov = inicio
+                    # Lê enquanto algo se mexe e mais 3 segundos depois.
+                    if inicio - ultimo_mov <= 3:
+                        for placa, conf, (x1, y1, x2, y2) in ler_placas(alpr, parte, cfg["confianca_minima"]):
+                            caixa = (x1 + x0, y1 + y0, x2 + x0, y2 + y0)
+                            if not modo_mao:
+                                passagens.adicionar(placa, conf, x2 - x1, inicio, (quadro, caixa, datetime.now()), caixa)
+                                continue
+                            sim, motivo = na_mao(caixa, quadro.shape[:2], cfg)
+                            if sim:
+                                alvo = maos.adicionar(placa, conf, x2 - x1, inicio, (quadro, caixa, datetime.now()), caixa)
+                                if alvo is not None:
+                                    chave_m = placas.mercosul(alvo["leituras"][0][0])
+                                    if "antes" not in alvo:
+                                        alvo["antes"] = vistas_mao.get(chave_m, 0)
+                                    vistas_mao[chave_m] = inicio
+                                    if not alvo.get("contou") and len(alvo["leituras"]) >= 3:
+                                        alvo["contou"] = True
+                                        placa_v, conf_v = placas.votar(alvo["leituras"])
+                                        if inicio - alvo["antes"] > 600:
+                                            mao_prontas.append({"placa": placa_v, "confianca": round(conf_v, 3), "leituras": len(alvo["leituras"]),
+                                                                "direcao": "", "inicio": alvo["inicio"], "fim": inicio, "melhor": alvo["melhor"], "mao": True})
+                                        else:
+                                            log.info(f"Placa {placa_v} mostrada de novo: ela já foi vista aqui há pouco (menos de 10 minutos), não conta outra vez.")
+                            elif motivo == "pequena" and inicio - avisos_pequena.get(placa, 0) > 60:
+                                avisos_pequena[placa] = inicio
+                                log.info(f"Placa {placa} vista, mas pequena ({round(100 * (x2 - x1) / quadro.shape[1])}% da imagem): "
+                                         "para contar, mostre a placa mais perto da câmera.")
+            except Exception as e:
+                # O erro fica no leitor.log (uma vez a cada 10 minutos) e o leitor segue para a próxima imagem.
+                if aviso_erro(erros_imagem, e):
+                    log.exception("Erro ao olhar uma imagem da câmera (o leitor continua):")
             terminadas = passagens.terminadas(time.time()) + mao_prontas
             mao_prontas = []
             maos.terminadas(time.time())  # só fecha as passagens: a da mão já contou na 3ª leitura
@@ -1215,11 +1287,6 @@ def rodar(cfg):
             time.sleep(max(0.0, intervalo - (time.time() - inicio)))
     except KeyboardInterrupt:
         log.info("Leitor desligado.")
-    finally:
-        cam.parar.set()
-        envio.parar.set()
-        if aovivo:
-            aovivo.parar.set()
 
 
 # ---------- Testar uma foto ou vídeo ----------
@@ -1807,9 +1874,30 @@ def verificar(cfg):
             r = enviar(cfg, {"acao": "camera_ping", "camera": True, "erro": "", "modo": cfg.get("contar", "mao")})
             print("Planilha:", "OK" if r.get("ok") else "não aceitou a chave (baixe a configuração de novo no painel)")
             ok &= bool(r.get("ok"))
+            if r.get("ok"):
+                v = enviar(cfg, {"acao": "camera_ao_vivo"}, tempo=20)
+                vivo = bool(v.get("ok") and "ver" in v)
+                print("Ao vivo:", "OK (a planilha responde)" if vivo else
+                      "a planilha não respondeu o ao vivo (cole o Codigo.gs mais novo e implante uma nova versão)")
+                ok &= vivo
         except Exception as e:
             print("Planilha: sem conexão", e)
             ok = False
+    # O leitor está rodando agora? (ele segura uma porta só dele enquanto roda)
+    teste = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        teste.bind(("127.0.0.1", PORTA_TRAVA))
+        print("Leitor: DESLIGADO neste computador (dois cliques no iniciar-escondido.vbs para ligar sem janela)")
+    except OSError:
+        print(f"Leitor: ligado neste computador (esta pasta é a versão {VERSAO})")
+    finally:
+        teste.close()
+    arq = PASTA / "leitor.log"
+    if arq.exists():
+        linhas = [l for l in arq.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()][-12:]
+        print("\nÚltimas linhas do leitor.log:")
+        for l in linhas:
+            print("  " + l[:160])
     return ok
 
 
@@ -1855,14 +1943,34 @@ def main(args=None):
         escolher_modo(cfg, a.modo)
         return 0
     configurar_log(console=not a.escondido)
-    try:
-        rodar(cfg)
-    except SystemExit as e:
-        # Sem janela (início com o Windows), o motivo fica no leitor.log.
-        if e.code and not isinstance(e.code, int):
-            log.info(str(e.code))
-        raise
-    return 0
+    threading.excepthook = erro_em_parte
+    seguidos = 0
+    while True:
+        inicio = time.time()
+        try:
+            rodar(cfg)
+            return 0
+        except SystemExit as e:
+            # Sem janela (início com o Windows), o motivo fica no leitor.log.
+            if e.code and not isinstance(e.code, int):
+                log.info(str(e.code))
+            raise
+        except Exception:
+            # Erro que derrubaria o leitor: fica anotado e ele religa sozinho em 20 segundos (se o erro se repete logo,
+            # espera cada vez mais, até 5 minutos).
+            seguidos = seguidos + 1 if time.time() - inicio < 600 else 0
+            espera = min(300, 20 * 2 ** max(0, seguidos - 1))
+            log.exception(f"O leitor deu um erro e vai religar sozinho em {espera} segundos:")
+        time.sleep(espera)
+        cfg = ler_config()
+
+
+def erro_em_parte(args):
+    """Erro numa parte do leitor que roda separada (câmera, envio, ao vivo): fica anotado no leitor.log."""
+    if args.exc_type is SystemExit:
+        return
+    nome = args.thread.name if args.thread is not None else "?"
+    log.error(f"Erro na parte \"{nome}\" do leitor:", exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
 
 
 if __name__ == "__main__":

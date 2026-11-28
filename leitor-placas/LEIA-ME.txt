@@ -103,6 +103,10 @@ Arquivos da pasta
 -----------------
 instalar.bat         instala tudo (uma vez)
 iniciar.bat          liga o leitor com uma janela mostrando as placas
+iniciar-escondido.vbs  liga o leitor sem janela (é o que liga junto com o
+                     Windows)
+manter-ligado.bat    na tomada, o computador não dorme e fechar a tampa do
+                     notebook não desliga (o instalar.bat já pergunta isso)
 procurar-camera.bat  acha a câmera de novo (se ela mudou de lugar na rede).
                      Se a câmera pedir senha, ele pergunta (a mesma do CMS).
 marcar-ponto.bat     marca com o mouse o lugar onde vocês mostram a placa na
@@ -111,7 +115,9 @@ escolher-modo.bat    escolhe o que conta: placa mostrada na mão (padrão) ou
                      carros entrando e saindo pelo portão
 marcar-area.bat      modo "carros": marca com o mouse onde os carros passam
 usar-cms.bat         plano B: lê as placas na janela do CMS of EseeCloud
-verificar.bat        confere a configuração, a câmera e a planilha
+verificar.bat        confere a configuração, a câmera, a planilha e o ao
+                     vivo; diz se o leitor está ligado e mostra as últimas
+                     linhas do leitor.log
 testar-foto.bat      arraste uma foto ou vídeo de um carro em cima dele: mostra
                      as placas que ele consegue ler (bom para escolher o lugar
                      da câmera)
@@ -171,14 +177,26 @@ Problemas
   "Baixar a configuração de novo" e troque o config-blincar.json desta pasta.
 - No painel (aba Câmera) aparece se o leitor está ligado e vendo a
   câmera, e as últimas placas lidas.
+- Ao vivo sem imagem, "O leitor deu sinal às ..., mas o ao vivo dele não
+  está respondendo": rode o parar.bat e depois o iniciar-escondido.vbs. Se
+  continuar, rode o verificar.bat e mande uma foto da tela para o Arthur.
+- "O leitor não dá sinal desde ...": o computador desligou, dormiu, ficou
+  sem internet ou o leitor foi fechado. Com o notebook: deixe na tomada e
+  rode o manter-ligado.bat. Se o Windows pede senha ao ligar, depois de
+  reiniciar (atualização do Windows) o leitor só liga quando alguém entrar.
+- O leitor não para por causa de um erro: ele anota o erro no leitor.log e
+  liga de novo sozinho (20 segundos depois). Enquanto roda, o computador não
+  dorme sozinho (a tela pode apagar).
 
 Atualizar o leitor
 ------------------
-(Na versão 1.3, a do "Ao vivo", precisa abrir o instalar.bat de novo: ele
-instala a parte do vídeo ao vivo.)
-1) Baixe o leitor-placas.zip de novo no painel (aba Câmera).
-2) Botão direito no zip > Propriedades > marque "Desbloquear" > OK.
-3) Extraia por cima da pasta do leitor (substituir os arquivos). O
+O painel (aba Câmera) mostra a versão do leitor do computador e avisa
+quando tem uma nova.
+1) Rode o parar.bat (desliga o leitor que está rodando).
+2) Baixe o leitor-placas.zip de novo no painel (aba Câmera).
+3) Botão direito no zip > Propriedades > marque "Desbloquear" > OK.
+4) Extraia por cima da pasta do leitor (substituir os arquivos). O
    config-blincar.json e as fotos continuam.
-4) Abra o instalar.bat de novo (ele instala o que for novo e procura a
-   câmera).
+5) Dois cliques no iniciar-escondido.vbs (liga o leitor sem janela).
+   Se o leitor antigo for a versão 1.2 ou mais velha, abra o instalar.bat
+   em vez disso (ele instala a parte do vídeo ao vivo).
