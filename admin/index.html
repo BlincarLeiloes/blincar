@@ -3385,7 +3385,7 @@ function formulario(dia, ag) {
       campo("fHorario", "Horário de chegada", inHora),
       campo("fServico", "Serviço", inServico),
       campo("fSinal", "Valor do sinal (R$)", entrada("fSinal", { type: "number", min: "0", step: "0.01", inputmode: "decimal", value: String(v.sinal) })),
-      campo("fOrcamento", "Valor do orçamento (R$, opcional)", entrada("fOrcamento", { type: "text", inputmode: "decimal", placeholder: "Ex.: 850,00", autocomplete: "off",
+      campo("fOrcamento", "Valor do orçamento (R$)", entrada("fOrcamento", { type: "text", inputmode: "decimal", placeholder: "Ex.: 850,00", autocomplete: "off", required: "",
         value: v.orcamento ? v.orcamento.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "" }))),
     limite,
     el("label", { class: "check" }, pago, "O sinal já foi pago (dinheiro ou Pix na chave)"),
@@ -3444,6 +3444,8 @@ async function salvarFormulario(ag) {
   if (!novo.carro) falta.push("o carro");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(novo.data)) falta.push("o dia");
   if (!novo.servico) falta.push("o serviço");
+  // O orçamento é obrigatório: é dele que sai quanto falta o cliente pagar.
+  if (!(valorReais(novo.orcamento) > 0)) falta.push("o valor do orçamento");
   if (falta.length) return mostrarErro($("#fErro"), `Falta ${juntar(falta)}.`);
   if (novo.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(novo.email)) return mostrarErro($("#fErro"), "Confira o e-mail (ou deixe em branco).");
   if (novo.placa && !/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(novo.placa.replace(/[^A-Z0-9]/g, ""))) return mostrarErro($("#fErro"), "Confira a placa (ex.: ABC1D23 ou ABC-1234) ou deixe em branco.");
