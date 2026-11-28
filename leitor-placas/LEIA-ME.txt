@@ -118,6 +118,7 @@ usar-cms.bat         plano B: lê as placas na janela do CMS of EseeCloud
 verificar.bat        confere a configuração, a câmera, a planilha e o ao
                      vivo; diz se o leitor está ligado e mostra as últimas
                      linhas do leitor.log
+abrir-log.bat        abre o leitor.log (o que o leitor fez) no Bloco de Notas
 testar-foto.bat      arraste uma foto ou vídeo de um carro em cima dele: mostra
                      as placas que ele consegue ler (bom para escolher o lugar
                      da câmera)
@@ -129,6 +130,15 @@ config-blincar.json  endereço da planilha, chave e câmera. Não precisa mexer:
 fotos\               foto de cada carro que passou, por dia (apaga sozinho
                      depois de 30 dias)
 leitor.log           o que ele fez; mande para o Arthur se algo der errado
+                     (o abrir-log.bat abre ele)
+leitor.py            o programa do leitor. Não abra ele direto (abre uma
+                     janela preta que fecha sozinha): use os .bat e o
+                     iniciar-escondido.vbs.
+
+O Windows esconde o fim do nome dos arquivos: por isso aparecem dois
+"leitor" na pasta. O com o ícone do Python é o leitor.py (o programa); o
+outro é o leitor.log. Para ver o nome inteiro: no Explorador de Arquivos,
+Exibir > Mostrar > Extensões de nomes de arquivos.
 
 
 Onde pôr a câmera

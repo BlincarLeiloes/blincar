@@ -1854,6 +1854,52 @@ def escolher_modo(cfg, modo=""):
 
 # ---------- Verificar ----------
 
+def pasta_do_inicio():
+    """A pasta do leitor que liga junto com o Windows (o instalar.bat põe um atalho no Iniciar do Windows), ou None."""
+    arq = Path(os.environ.get("APPDATA") or "") / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "Leitor de placas Blin Car.vbs"
+    try:
+        dados = arq.read_bytes()
+    except OSError:
+        return None
+    for cod in ("utf-8", "cp1252"):
+        try:
+            m = re.search(r'"""(.+?)[\\/]iniciar-escondido\.vbs"""', dados.decode(cod))
+            return Path(m.group(1)) if m else None
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
+def mesma_pasta(a, b):
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def onde_liga():
+    """Texto: o leitor liga junto com o Windows? De qual pasta?"""
+    inicio = pasta_do_inicio()
+    if inicio is None:
+        return "não (rode o instalar.bat para ele ligar sozinho)"
+    if mesma_pasta(inicio, PASTA):
+        return "sim, desta pasta"
+    return f"sim, mas de OUTRA pasta: {inicio}  (é lá que ele roda e anota o leitor.log; atualize e use aquela pasta)"
+
+
+def abrir_log():
+    """abrir-log.bat: mostra o fim do leitor.log e abre ele no Bloco de Notas (o do leitor que liga com o Windows)."""
+    inicio = pasta_do_inicio()
+    print("Liga junto com o Windows:", onde_liga())
+    arqs = ([inicio / "leitor.log"] if inicio is not None else []) + [PASTA / "leitor.log"]
+    arq = next((a for a in arqs if a.exists()), None)
+    if arq is None:
+        print("Ainda não tem leitor.log: o leitor nunca ligou nesta pasta.")
+        return
+    print(f"\nleitor.log: {arq}\nÚltimas linhas:")
+    for l in [l for l in arq.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()][-15:]:
+        print("  " + l[:160])
+    if windows():
+        os.startfile(str(arq))
+
+
 def verificar(cfg):
     ok = True
     falta = faltando(cfg)
@@ -1883,6 +1929,7 @@ def verificar(cfg):
         except Exception as e:
             print("Planilha: sem conexão", e)
             ok = False
+    print("Liga junto com o Windows:", onde_liga())
     # O leitor está rodando agora? (ele segura uma porta só dele enquanto roda)
     teste = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -1915,6 +1962,7 @@ def main(args=None):
     p.add_argument("--ponto", action="store_true", help="marca com o mouse onde vocês mostram a placa na mão")
     p.add_argument("--modo", nargs="?", const="", metavar="mao|carros", help="o que conta: placa na mão ou carros")
     p.add_argument("--escondido", action="store_true", help="sem janela (início com o Windows)")
+    p.add_argument("--log", action="store_true", help="mostra e abre o leitor.log")
     a = p.parse_args(args)
     cfg = ler_config()
     if a.preparar:
@@ -1930,6 +1978,9 @@ def main(args=None):
         return 0
     if a.verificar:
         return 0 if verificar(cfg) else 1
+    if a.log:
+        abrir_log()
+        return 0
     if a.tela is not None:
         usar_tela(cfg, a.tela)
         return 0
@@ -1955,6 +2006,12 @@ def main(args=None):
             if e.code and not isinstance(e.code, int):
                 log.info(str(e.code))
             raise
+        except ImportError as e:
+            # Falta uma parte do leitor (ou abriram o leitor.py direto, com o Python sem as partes): religar não resolve.
+            msg = (f"Falta uma parte do leitor ({e}). Ligue pelo iniciar.bat ou pelo iniciar-escondido.vbs (não abra o leitor.py "
+                   "direto). Se continuar, rode o instalar.bat de novo.")
+            log.exception(msg)
+            raise SystemExit(msg)
         except Exception:
             # Erro que derrubaria o leitor: fica anotado e ele religa sozinho em 20 segundos (se o erro se repete logo,
             # espera cada vez mais, até 5 minutos).
