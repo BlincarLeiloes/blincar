@@ -16,6 +16,11 @@ try {
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Blin Car">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Saira:ital,wdth,wght@0,50..125,100..900;1,50..125,100..900&display=swap">
@@ -550,6 +555,31 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
 .campo input:focus,.campo select:focus,.campo textarea:focus{outline:2px solid var(--gold);outline-offset:0;border-color:transparent}
 .check{display:flex;align-items:center;gap:10px;font-weight:600;font-size:.9375rem}
 .check input{width:20px;height:20px;accent-color:var(--red)}
+/* Entrada com e-mail e código; janela Conta (equipe, aparelhos, notificações, app) */
+input[type=email],.codigo-in{width:100%;font:400 16px/1.4 var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.codigo-in{font:700 1.625rem/1.2 var(--body);letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
+.passo{display:grid;gap:12px}
+.login-dica{margin:0;font-size:.875rem;color:var(--muted)}
+.login-dica b{color:var(--fg);overflow-wrap:anywhere}
+.login-links{display:flex;flex-wrap:wrap;gap:2px 18px}
+.link-btn{background:none;border:0;padding:8px 0;color:var(--muted);font:600 .875rem/1.2 var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
+.link-btn:hover{color:var(--fg)}
+.conta-sec{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.conta-linha{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.conta-linha > div{display:grid;gap:2px;min-width:0}
+.conta-linha .sub,.conta-linha b{overflow-wrap:anywhere}
+.conta-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.conta-pessoa{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.conta-form{display:grid;gap:12px}
+.conta-confirma{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:var(--lotado-bg)}
+.conta-confirma p{margin:0;font-size:.9375rem}
+.selo-papel{font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.marca-tipo{display:flex;gap:10px;align-items:flex-start;font-size:.9375rem;cursor:pointer}
+.marca-tipo input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--red);flex:none}
+#instalar,#conta{display:inline-flex}
+#instalar[hidden],#conta[hidden]{display:none}
+@media (max-width:480px){.bar-acoes > .link{display:none}}
+@media (max-width:420px){#instalarTxt,#contaTxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 </style>
 </head>
 <body>
@@ -559,7 +589,7 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
     <a class="mark" href="../" aria-label="Blin Car, ir para o site">
       <span class="stars" aria-hidden="true">★★★★★</span>
       <span class="word">BLIN <b>CAR</b></span>
-      <span class="tag">Painel dos administradores</span>
+      <span class="tag">Painel da equipe</span>
     </a>
     <div class="bar-acoes">
       <button type="button" class="mini mini-icone" id="olhoValores" aria-pressed="false" hidden>
@@ -573,6 +603,14 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
         <span id="temaTxt">Modo claro</span>
       </button>
       <a class="link" href="../" target="_blank" rel="noopener">Ver o site</a>
+      <button type="button" class="mini mini-icone" id="instalar" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span id="instalarTxt">Instalar app</span>
+      </button>
+      <button type="button" class="mini mini-icone" id="conta" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        <span id="contaTxt">Conta</span>
+      </button>
       <button type="button" class="mini" id="sair" hidden>Sair</button>
     </div>
   </div>
@@ -591,16 +629,34 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
 <main class="page gutter">
   <section class="entrada" id="entrada">
     <div>
-      <p class="eyebrow">Só para administradores</p>
+      <p class="eyebrow">Só para a equipe</p>
       <h1>Painel do site</h1>
       <p class="sub" style="margin-top:12px">Métricas do site (visitas, pedidos e conversão) e a agenda da oficina.</p>
     </div>
     <p class="aviso" id="semPlanilha" hidden><b>A planilha de métricas ainda não está ligada.</b> Siga o LEIA-ME e coloque o link dela em config.js. Enquanto isso, dá para ver o painel com dados de exemplo.</p>
     <form class="cartao" id="login" novalidate>
-      <label for="senha">Senha do painel</label>
-      <input type="password" id="senha" name="senha" autocomplete="current-password">
+      <div class="passo" id="passoEmail">
+        <label for="email">Seu e-mail</label>
+        <input type="email" id="email" name="email" autocomplete="username email" inputmode="email" autocapitalize="off" spellcheck="false">
+        <p class="login-dica">Chega um código de 6 números nesse e-mail. Só entra quem é da equipe.</p>
+      </div>
+      <div class="passo" id="passoCodigo" hidden>
+        <p class="login-dica">Mandamos o código para <b id="codigoPara"></b>. Veja na caixa de entrada (e no spam). Ele vale por 10 minutos.</p>
+        <label for="codigo">Código de 6 números</label>
+        <input type="text" id="codigo" name="codigo" class="codigo-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false">
+        <div class="login-links">
+          <button type="button" class="link-btn" id="reenviar">Mandar outro código</button>
+          <button type="button" class="link-btn" id="outroEmail">Trocar o e-mail</button>
+        </div>
+      </div>
+      <div class="passo" id="passoSenha" hidden>
+        <label for="senha">Senha do painel</label>
+        <input type="password" id="senha" name="senha" autocomplete="current-password">
+      </div>
+      <p class="aviso-ok" id="loginOk" role="status" hidden></p>
       <p class="err" id="loginErro" role="alert" hidden></p>
-      <button class="btn btn-red" type="submit" id="entrar">Entrar</button>
+      <button class="btn btn-red" type="submit" id="entrar">Mandar o código</button>
+      <button class="btn btn-line" type="button" id="usarSenha">Entrar com a senha antiga</button>
       <button class="btn btn-line" type="button" id="verExemplo">Ver com dados de exemplo</button>
     </form>
   </section>
@@ -920,7 +976,11 @@ body.salvando .ag-acoes button,body.salvando [data-agendar],body.salvando #fSalv
   <div class="dlg-corpo" id="pdfCorpo"></div>
 </dialog>
 
-<footer class="rodape"><p class="gutter" id="rodapeTxt">Blin Car · Painel dos administradores</p></footer>
+<dialog class="dlg" id="dlgConta" aria-labelledby="contaTitulo">
+  <div class="dlg-corpo" id="contaCorpo"></div>
+</dialog>
+
+<footer class="rodape"><p class="gutter" id="rodapeTxt">Blin Car · Painel da equipe</p></footer>
 
 <script src="../config.js?v=2"></script>
 <script>
@@ -1004,7 +1064,10 @@ const taxa = (a, b) => (b > 0 ? a / b : 0);
 const pct = v => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: v > 0 && v < 0.1 ? 1 : 0 }) + "%";
 const dm = dia => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
-let senha = guardado("get", "blincar:senha") || "";
+// Acesso deste aparelho (entrou com o e-mail): fica guardado até sair. A senha antiga só vale nesta aba.
+let acesso = lerLocal("blincar:acesso") || "";
+let senha = acesso ? "" : guardado("get", "blincar:senha") || "";
+let EU = acesso ? lerJSONLocal("blincar:eu") : null;
 let dias = 30;
 let exemploLigado = false;
 let dados = null;
@@ -1016,6 +1079,38 @@ function guardado(acao, chave, valor) {
     if (acao === "del") sessionStorage.removeItem(chave);
   } catch {}
   return null;
+}
+
+function lerLocal(chave) {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+}
+
+function guardarLocal(chave, valor) {
+  try {
+    if (valor == null) localStorage.removeItem(chave);
+    else localStorage.setItem(chave, valor);
+  } catch {}
+}
+
+function lerJSONLocal(chave) {
+  try {
+    return JSON.parse(lerLocal(chave) || "null");
+  } catch {
+    return null;
+  }
+}
+
+// O que vai em cada pedido à planilha: o acesso deste aparelho ou a senha antiga.
+function credencial() {
+  return acesso ? { acesso } : { senha };
+}
+
+function credencialURL() {
+  return acesso ? "acesso=" + encodeURIComponent(acesso) : "senha=" + encodeURIComponent(senha);
 }
 
 // Monta elementos com textContent: nomes de origem e serviço vêm de fora e nunca viram HTML.
@@ -1033,7 +1128,7 @@ function el(tag, props = {}, ...filhos) {
 /* ---------- Dados ---------- */
 
 async function buscar(d) {
-  const url = `${URL_METRICAS}?acao=metricas&dias=${d}&senha=${encodeURIComponent(senha)}`;
+  const url = `${URL_METRICAS}?acao=metricas&dias=${d}&${credencialURL()}`;
   const r = await fetch(url, { cache: "no-store" });
   return r.json();
 }
@@ -1107,7 +1202,7 @@ async function carregar() {
   try {
     const d = exemploLigado ? exemplo(dias) : await buscar(dias);
     if (!d || !d.ok) {
-      if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+      if (semAcesso(d)) return;
       throw new Error(d && d.erro);
     }
     aplicarMetricas(d);
@@ -1136,13 +1231,15 @@ function aplicarMetricas(d) {
 function mostrarPainel(jaCarregado) {
   $("#entrada").hidden = true;
   $("#abas").hidden = false;
-  $("#sair").hidden = false;
+  $("#sair").hidden = !exemploLigado;
+  $("#conta").hidden = false;
+  contaRotulo();
   $("#olhoValores").hidden = false;
   $("#seloExemplo").hidden = !exemploLigado;
   $("#agExemplo").hidden = !exemploLigado;
   $("#rodapeTxt").textContent = exemploLigado
-    ? "Blin Car · Painel dos administradores · dados de exemplo"
-    : "Blin Car · Painel dos administradores · as visitas deste aparelho não entram nas métricas";
+    ? "Blin Car · Painel da equipe · dados de exemplo"
+    : "Blin Car · Painel da equipe · as visitas deste aparelho não entram nas métricas";
   dados = null;
   AG.dados = null;
   AG.demo = null;
@@ -1162,11 +1259,18 @@ function sair(msg) {
     pararAoVivo();
   }
   senha = "";
+  acesso = "";
+  EU = null;
   exemploLigado = false;
   dados = null;
   AG.dados = null;
   AG.demo = null;
   guardado("del", "blincar:senha");
+  guardarLocal("blincar:acesso", null);
+  guardarLocal("blincar:eu", null);
+  apagarCfgApp();
+  Object.assign(CONTA, { dados: null, sub: null, ocupado: false });
+  DEMO_CONTA = null;
   if ($("#dlgDia").open) $("#dlgDia").close();
   $("#abas").hidden = true;
   ABAS.forEach(a => { $("#" + a).hidden = true; });
@@ -1174,64 +1278,22 @@ function sair(msg) {
   document.body.classList.add("ocultar-valores");
   mostrarOlho();
   $("#olhoValores").hidden = true;
-  ["#dlgWa", "#dlgPag", "#dlgAval", "#dlgHist", "#dlgMeses"].forEach(x => { if ($(x) && $(x).open) $(x).close(); });
+  ["#dlgWa", "#dlgPag", "#dlgAval", "#dlgHist", "#dlgMeses", "#dlgConta"].forEach(x => { if ($(x) && $(x).open) $(x).close(); });
   Object.assign(RC, { dados: null, pronto: null, entregar: null });
   Object.assign(CL, { dados: null });
   WA.dados = null;
   $("#sair").hidden = true;
+  $("#conta").hidden = true;
   $("#entrada").hidden = false;
-  $("#loginErro").hidden = !msg;
-  $("#loginErro").textContent = msg || "";
   $("#senha").value = "";
+  loginModo(msg === MSG_ACESSO.senha ? "senha" : "email", msg || "");
 }
-
-$("#login").addEventListener("submit", async e => {
-  e.preventDefault();
-  const tentativa = $("#senha").value;
-  const erro = $("#loginErro");
-  if (!URL_METRICAS) {
-    erro.textContent = "A planilha ainda não está ligada. Use os dados de exemplo por enquanto.";
-    erro.hidden = false;
-    return;
-  }
-  if (!tentativa) {
-    erro.textContent = "Digite a senha.";
-    erro.hidden = false;
-    return;
-  }
-  $("#entrar").disabled = true;
-  $("#entrar").textContent = "Entrando…";
-  try {
-    senha = tentativa;
-    const d = await buscar(30);
-    if (d && d.ok) {
-      guardado("set", "blincar:senha", senha);
-      try { localStorage.setItem("blincar:ignorar", "1"); } catch {}
-      exemploLigado = false;
-      erro.hidden = true;
-      mostrarPainel(d);
-    } else {
-      senha = "";
-      erro.textContent = d && d.erro === "senha_nao_configurada"
-        ? "Falta trocar a senha no código da planilha (SENHA_ADMIN) e implantar de novo."
-        : "Senha errada.";
-      erro.hidden = false;
-    }
-  } catch {
-    senha = "";
-    erro.textContent = "Não consegui falar com a planilha. Confira a internet e o link em config.js.";
-    erro.hidden = false;
-  } finally {
-    $("#entrar").disabled = false;
-    $("#entrar").textContent = "Entrar";
-  }
-});
 
 $("#verExemplo").addEventListener("click", () => {
   exemploLigado = true;
   mostrarPainel();
 });
-$("#sair").addEventListener("click", () => sair());
+$("#sair").addEventListener("click", () => sairDoAparelho());
 $("#atualizar").addEventListener("click", carregar);
 document.querySelectorAll("[data-dias]").forEach(b => b.addEventListener("click", () => {
   dias = Number(b.dataset.dias);
@@ -1703,13 +1765,13 @@ try { if (localStorage.getItem("blincar:vista") === "dias") AG.vista = "dias"; }
 async function agendaPedir(acao, extra = {}) {
   if (exemploLigado) return (AG.demo || (AG.demo = criarDemo())).pedir(acao, extra);
   if (acao === "agenda") {
-    const r = await fetch(`${URL_METRICAS}?acao=agenda&mes=${extra.mes}&senha=${encodeURIComponent(senha)}`, { cache: "no-store" });
+    const r = await fetch(`${URL_METRICAS}?acao=agenda&mes=${extra.mes}&${credencialURL()}`, { cache: "no-store" });
     return r.json();
   }
   const r = await fetch(URL_METRICAS, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ acao, senha, ...extra })
+    body: JSON.stringify({ acao, ...credencial(), ...extra })
   });
   return r.json();
 }
@@ -1728,10 +1790,7 @@ function agendaReceber(d, alvoErro) {
     agendaDesenhar();
     return true;
   }
-  if (d && d.erro === "senha") {
-    sair("A senha mudou. Entre de novo.");
-    return false;
-  }
+  if (semAcesso(d)) return false;
   let msg = MSG_VERSAO;
   if (d && d.erro === "senha_nao_configurada") msg = "Falta trocar a senha no código da planilha (SENHA_ADMIN) e implantar de novo.";
   else if (d && d.erro === "acao") msg = MSG_VERSAO;
@@ -3815,7 +3874,7 @@ async function abrirHistorico() {
   try {
     const r = await agendaPedir("agenda_historico");
     if (r && r.ok && Array.isArray(r.agendamentos)) Object.assign(HIST, { lista: r.agendamentos, hoje: r.hoje });
-    else if (r && r.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(r)) return;
     else HIST.erro = r && r.erro !== "acao" && r.mensagem ? r.mensagem : MSG_VERSAO;
   } catch {
     HIST.erro = MSG_REDE;
@@ -3942,7 +4001,7 @@ async function abrirAvaliacoes() {
   try {
     const r = await agendaPedir("agenda_avaliacoes");
     if (r && r.ok) AV.dados = r;
-    else if (r && r.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(r)) return;
     else AV.erro = r && r.erro !== "acao" && r.mensagem ? r.mensagem : MSG_VERSAO;
   } catch {
     AV.erro = MSG_REDE;
@@ -4014,7 +4073,7 @@ async function abrirPagamentos() {
   try {
     const r = await agendaPedir("agenda_pagamentos");
     if (r && r.ok && Array.isArray(r.pagamentos)) Object.assign(PG, { lista: r.pagamentos, hoje: r.hoje });
-    else if (r && r.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(r)) return;
     else PG.erro = r && r.erro !== "acao" && r.mensagem ? r.mensagem : MSG_VERSAO;
   } catch {
     PG.erro = MSG_REDE;
@@ -4234,7 +4293,7 @@ async function rcCarregar() {
   try {
     const d = await agendaPedir("agenda_recebidos");
     if (d && d.ok && Array.isArray(d.recebidos)) RC.dados = d;
-    else if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(d)) return;
     else mostrarErro($("#rcErro"), d && d.erro !== "acao" && d.mensagem ? d.mensagem : MSG_VERSAO);
   } catch {
     mostrarErro($("#rcErro"), MSG_REDE);
@@ -4510,7 +4569,9 @@ async function rcAcao(acao, extra, msgOk, id, desfazer) {
         rcDesenhar();
       } else await rcCarregar();
       rcAviso(typeof msgOk === "function" ? msgOk(d) : msgOk, desfazer);
-    } else if (d && d.erro === "senha") sair("A senha mudou. Entre de novo.");
+    } else if (semAcesso(d)) {
+      // saiu: volta para a entrada
+    }
     else {
       RC.ocupado = false;
       rcDesenhar();
@@ -4618,7 +4679,7 @@ async function clCarregar() {
   try {
     const d = await agendaPedir("agenda_clientes");
     if (d && d.ok && Array.isArray(d.clientes)) CL.dados = d;
-    else if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(d)) return;
     else mostrarErro($("#clErro"), d && d.erro !== "acao" && d.mensagem ? d.mensagem : MSG_VERSAO);
   } catch {
     mostrarErro($("#clErro"), MSG_REDE);
@@ -4781,7 +4842,7 @@ async function camPedir(acao, extra) {
         baixarConfigLeitor(d.config);
         CAM.aviso = "Baixamos o arquivo config-blincar.json. Ele vai para o computador da oficina, junto com o leitor (veja o LEIA-ME do leitor).";
       } else if (d.exemplo) CAM.aviso = "No exemplo nada é baixado.";
-    } else if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    } else if (semAcesso(d)) return;
     else CAM.erro = d && d.erro !== "acao" && d.mensagem ? d.mensagem : MSG_VERSAO;
   } catch {
     CAM.erro = MSG_REDE;
@@ -5058,7 +5119,7 @@ async function pedirAV() {
     situacaoAV("Sem internet agora. Tentando de novo…");
   }
   if (!VIVO.ativo || VIVO.geracao !== g) return;
-  if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+  if (semAcesso(d)) return;
   if (d && d.ok) {
     VIVO.ultimaResposta = Date.now();
     // Os dois pedidos podem voltar fora de ordem: só troca por uma imagem mais nova.
@@ -5217,7 +5278,7 @@ async function abrirWhats(atualizar) {
   try {
     const d = await agendaPedir("agenda_whatsapp", { atualizar: !!atualizar });
     if (d && d.ok && "chave" in d) WA.dados = d;
-    else if (d && d.erro === "senha") return sair("A senha mudou. Entre de novo.");
+    else if (semAcesso(d)) return;
     else WA.erro = d && d.erro !== "acao" && d.mensagem ? d.mensagem : MSG_VERSAO;
   } catch {
     WA.erro = MSG_REDE;
@@ -5775,15 +5836,723 @@ function criarDemo() {
   };
 }
 
+/* ---------- Conta: cada um entra com o próprio e-mail, a equipe, o app e as notificações ---------- */
+
+const MSG_ACESSO = {
+  senha: "A senha mudou. Entre de novo.",
+  sessao: "Este aparelho foi desconectado (ou ficou muito tempo sem abrir o painel). Entre de novo com o seu e-mail.",
+  senha_desligada: "A senha antiga foi desligada. Entre com o seu e-mail."
+};
+
+// Resposta da planilha sem acesso: volta para a entrada com a explicação. Devolve true quando saiu.
+function semAcesso(d) {
+  if (!d || !MSG_ACESSO[d.erro]) return false;
+  sair(MSG_ACESSO[d.erro]);
+  return true;
+}
+
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const LOGIN = { modo: "email", email: lerLocal("blincar:email") || "" };
+
+function appInstalado() {
+  return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
+function ehIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
+// "Android · Chrome", "iPhone · app": aparece na lista de aparelhos conectados e no e-mail do código.
+function nomeAparelho() {
+  const ua = navigator.userAgent;
+  const so = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+    : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Aparelho";
+  const nav = /Edg(A|iOS)?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /OPR\//.test(ua) ? "Opera"
+    : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "navegador";
+  return so + " · " + (appInstalado() ? "app" : nav);
+}
+
+function erroLogin(msg) {
+  $("#loginErro").textContent = msg || "";
+  $("#loginErro").hidden = !msg;
+  if (msg) $("#loginOk").hidden = true;
+}
+
+function okLogin(msg) {
+  $("#loginOk").textContent = msg;
+  $("#loginOk").hidden = !msg;
+}
+
+function rotuloLogin() {
+  $("#entrar").textContent = LOGIN.modo === "email" ? "Mandar o código" : "Entrar";
+  $("#usarSenha").textContent = LOGIN.modo === "senha" ? "Entrar com o e-mail" : "Entrar com a senha antiga";
+}
+
+// Entrada em 3 jeitos: "email" (pede o código), "codigo" (digita o código) e "senha" (a senha antiga).
+function loginModo(modo, msg) {
+  LOGIN.modo = modo;
+  $("#passoEmail").hidden = modo !== "email";
+  $("#passoCodigo").hidden = modo !== "codigo";
+  $("#passoSenha").hidden = modo !== "senha";
+  if (modo === "email" && !$("#email").value) $("#email").value = LOGIN.email;
+  if (modo === "codigo") {
+    $("#codigoPara").textContent = LOGIN.email;
+    $("#codigo").value = "";
+  }
+  rotuloLogin();
+  okLogin("");
+  erroLogin(msg || "");
+}
+
+async function comLogin(texto, fn) {
+  const b = $("#entrar");
+  b.disabled = true;
+  b.textContent = texto;
+  try {
+    await fn();
+  } catch {
+    erroLogin("Não consegui falar com a planilha. Confira a internet e tente de novo.");
+  } finally {
+    b.disabled = false;
+    rotuloLogin();
+  }
+}
+
+async function postar(corpo) {
+  const r = await fetch(URL_METRICAS, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(corpo) });
+  return r.json();
+}
+
+async function pedirCodigo(deNovo) {
+  const email = (deNovo ? LOGIN.email : $("#email").value).trim().toLowerCase();
+  if (!EMAIL_OK.test(email)) {
+    erroLogin("Digite o seu e-mail.");
+    return $("#email").focus();
+  }
+  await comLogin("Mandando…", async () => {
+    const d = await postar({ acao: "equipe_codigo", email, aparelho: nomeAparelho() });
+    if (d && d.ok) {
+      LOGIN.email = email;
+      guardarLocal("blincar:email", email);
+      loginModo("codigo");
+      if (deNovo) okLogin("Mandamos outro código. Use o do e-mail mais novo.");
+      $("#codigo").focus();
+    } else if (d && d.erro === "senha") {
+      // Planilha com o código antigo: ainda não sabe mandar o código.
+      loginModo("senha", "A planilha ainda não tem a entrada por e-mail (falta implantar a versão nova do código, veja o LEIA-ME). Por enquanto, entre com a senha.");
+      $("#senha").focus();
+    } else erroLogin(d && d.mensagem ? d.mensagem : MSG_VERSAO);
+  });
+}
+
+async function entrarComCodigo() {
+  const codigo = $("#codigo").value.replace(/\D/g, "");
+  if (codigo.length !== 6) {
+    erroLogin("Digite os 6 números do código que chegou no e-mail.");
+    return $("#codigo").focus();
+  }
+  await comLogin("Entrando…", async () => {
+    const d = await postar({ acao: "equipe_entrar", email: LOGIN.email, codigo, aparelho: nomeAparelho() });
+    if (!d || !d.ok || !d.acesso) {
+      erroLogin(d && d.mensagem ? d.mensagem : MSG_VERSAO);
+      $("#codigo").value = "";
+      return $("#codigo").focus();
+    }
+    acesso = d.acesso;
+    senha = "";
+    EU = d.eu || null;
+    guardarLocal("blincar:acesso", acesso);
+    guardarLocal("blincar:eu", JSON.stringify(EU));
+    guardado("del", "blincar:senha");
+    let m = null;
+    try {
+      m = await buscar(30);
+    } catch {}
+    entrou(m && m.ok ? m : null, true);
+  });
+}
+
+async function entrarComSenha() {
+  const tentativa = $("#senha").value;
+  if (!tentativa) {
+    erroLogin("Digite a senha.");
+    return $("#senha").focus();
+  }
+  await comLogin("Entrando…", async () => {
+    acesso = "";
+    senha = tentativa;
+    let d = null;
+    try {
+      d = await buscar(30);
+    } catch (e) {
+      senha = "";
+      throw e;
+    }
+    if (d && d.ok) {
+      guardado("set", "blincar:senha", senha);
+      EU = null;
+      guardarLocal("blincar:eu", null);
+      return entrou(d, false);
+    }
+    senha = "";
+    if (d && d.erro === "senha_desligada") return loginModo("email", MSG_ACESSO.senha_desligada);
+    erroLogin(d && d.erro === "senha_nao_configurada"
+      ? "Falta trocar a senha no código da planilha (SENHA_ADMIN) e implantar de novo."
+      : "Senha errada.");
+  });
+}
+
+function entrou(metricas, novoAcesso) {
+  try { localStorage.setItem("blincar:ignorar", "1"); } catch {}
+  exemploLigado = false;
+  erroLogin("");
+  mostrarPainel(metricas);
+  prepararApp(novoAcesso);
+}
+
+$("#login").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!URL_METRICAS) return erroLogin("A planilha ainda não está ligada. Use os dados de exemplo por enquanto.");
+  if (LOGIN.modo === "senha") return entrarComSenha();
+  if (LOGIN.modo === "codigo") return entrarComCodigo();
+  return pedirCodigo(false);
+});
+// Código colado ou preenchido pelo celular: entra sozinho.
+$("#codigo").addEventListener("input", () => {
+  if ($("#codigo").value.replace(/\D/g, "").length === 6 && !$("#entrar").disabled) $("#login").requestSubmit();
+});
+$("#reenviar").addEventListener("click", () => pedirCodigo(true));
+$("#outroEmail").addEventListener("click", () => {
+  loginModo("email");
+  $("#email").focus();
+});
+$("#usarSenha").addEventListener("click", () => {
+  loginModo(LOGIN.modo === "senha" ? "email" : "senha");
+  $(LOGIN.modo === "senha" ? "#senha" : "#email").focus();
+});
+
+// Botão "Sair": desconecta este aparelho na planilha e para as notificações dele.
+async function sairDoAparelho() {
+  if (!exemploLigado && acesso) {
+    const a = acesso;
+    try {
+      const sub = await inscricaoAtual();
+      if (sub) await sub.unsubscribe();
+    } catch {}
+    postar({ acao: "equipe_sair", acesso: a }).catch(() => {});
+  }
+  guardarLocal("blincar:pushTipos", null);
+  sair();
+}
+
+function contaRotulo() {
+  const nome = EU && EU.nome ? EU.nome.trim().split(/\s+/)[0] : "";
+  $("#contaTxt").textContent = exemploLigado ? "Conta" : nome || "Conta";
+}
+
+/* App instalado e notificações (Web Push). O sw.js mostra a notificação e busca o texto na planilha. */
+
+const APP = { reg: null, instalar: null };
+const CFG_APP = "/__blincar-painel-cfg";
+
+function pushSuportado() {
+  return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+async function registrarApp() {
+  if (APP.reg || !window.isSecureContext || !("serviceWorker" in navigator)) return APP.reg;
+  try {
+    APP.reg = await navigator.serviceWorker.register("sw.js");
+  } catch {
+    APP.reg = null;
+  }
+  return APP.reg;
+}
+
+async function inscricaoAtual() {
+  if (!pushSuportado()) return null;
+  try {
+    const reg = await registrarApp();
+    return reg ? await reg.pushManager.getSubscription() : null;
+  } catch {
+    return null;
+  }
+}
+
+function chaveBytes(b64) {
+  const s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+
+async function inscrever(chave) {
+  const reg = await registrarApp();
+  if (!reg) throw new Error("sem service worker");
+  await navigator.serviceWorker.ready;
+  const bytes = chaveBytes(chave);
+  let sub = await reg.pushManager.getSubscription();
+  const atual = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if (sub && atual && (atual.length !== bytes.length || atual.some((b, i) => b !== bytes[i]))) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+}
+
+// O que o sw.js precisa para buscar os avisos: endereço da planilha, acesso deste aparelho e os tipos escolhidos.
+async function guardarCfgApp(extra) {
+  if (!("caches" in window)) return;
+  try {
+    const c = await caches.open("blincar-app");
+    const r = await c.match(CFG_APP);
+    const cfg = Object.assign((r && (await r.json())) || {}, { url: URL_METRICAS, acesso }, extra || {});
+    await c.put(CFG_APP, new Response(JSON.stringify(cfg), { headers: { "Content-Type": "application/json" } }));
+  } catch {}
+}
+
+async function apagarCfgApp() {
+  try {
+    if ("caches" in window) await caches.delete("blincar-app");
+  } catch {}
+}
+
+// Abriu o painel já conectado ou acabou de entrar. Entrou de novo: as notificações escolhidas antes voltam a valer.
+async function prepararApp(novoAcesso) {
+  await registrarApp();
+  if (!acesso || exemploLigado) return;
+  await guardarCfgApp({});
+  if (!novoAcesso || !pushSuportado() || Notification.permission !== "granted") return;
+  const tipos = lerJSONLocal("blincar:pushTipos");
+  const sub = Array.isArray(tipos) && tipos.length ? await inscricaoAtual() : null;
+  if (!sub) return;
+  try {
+    const r = await agendaPedir("agenda_push_inscrever", { inscricao: sub.toJSON(), tipos, aparelho: nomeAparelho() });
+    if (r && r.ok) await guardarCfgApp({ tipos: r.tipos, desde: (r.agora || Date.now()) - 1000 });
+  } catch {}
+}
+
+function mostrarInstalar() {
+  $("#instalar").hidden = !APP.instalar || appInstalado();
+}
+
+async function instalarApp() {
+  const ev = APP.instalar;
+  if (!ev) return;
+  ev.prompt();
+  try {
+    if ((await ev.userChoice).outcome === "accepted") APP.instalar = null;
+  } catch {}
+  mostrarInstalar();
+  if ($("#dlgConta").open) desenharConta();
+}
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  APP.instalar = e;
+  mostrarInstalar();
+  if ($("#dlgConta").open) desenharConta();
+});
+window.addEventListener("appinstalled", () => {
+  APP.instalar = null;
+  mostrarInstalar();
+  if ($("#dlgConta").open) desenharConta();
+});
+$("#instalar").addEventListener("click", instalarApp);
+
+// Toque na notificação com o painel aberto: vai para a aba do aviso.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", e => {
+    const aba = ABAS.find(a => HASH_ABA[a] === (e.data && e.data.abrir));
+    if (aba && $("#entrada").hidden) abrirAba(aba);
+  });
+}
+
+/* Janela "Conta" */
+
+// "secao": onde aparece a mensagem da última ação (perto do botão que foi tocado).
+const CONTA = { dados: null, ocupado: false, aviso: "", erro: "", secao: "", confirmando: "", editando: "", sub: null, rascunho: null };
+const TIPOS_DEMO = {
+  camera: "Câmera: carro chegou, saiu ou está fora da agenda",
+  agenda: "Agenda: agendamento novo, sinal pago, remarcação, carros para confirmar",
+  whatsapp: "WhatsApp: cliente pediu para remarcar ou está indo buscar o carro",
+  avaliacao: "Avaliações novas dos clientes"
+};
+let DEMO_CONTA = null;
+
+function contaDemo(acao, extra) {
+  const hoje = hojeAqui();
+  const D = DEMO_CONTA || (DEMO_CONTA = {
+    senhaAntiga: true,
+    equipe: [
+      { email: "voce@exemplo.com", nome: "Você", papel: "admin", fixo: true, aparelhos: [{ id: "a1", aparelho: nomeAparelho(), desde: hoje + " 08:10", uso: hoje, este: true }] },
+      { email: "socio@exemplo.com", nome: "Sócio", papel: "admin", fixo: true, aparelhos: [{ id: "a2", aparelho: "Android · app", desde: hoje + " 07:55", uso: hoje, este: false }] },
+      { email: "recepcao@exemplo.com", nome: "Recepção", papel: "equipe", fixo: false, aparelhos: [{ id: "a3", aparelho: "Windows · Edge", desde: hoje + " 09:02", uso: hoje, este: false }] }
+    ]
+  });
+  if (acao === "agenda_equipe_salvar") {
+    const p = extra.pessoa;
+    const atual = D.equipe.find(x => x.email === p.email);
+    if (atual) Object.assign(atual, { nome: p.nome || atual.nome, papel: atual.fixo ? "admin" : p.papel });
+    else D.equipe.push({ email: p.email, nome: p.nome, papel: p.papel, fixo: false, aparelhos: [] });
+  }
+  if (acao === "agenda_equipe_tirar") D.equipe = D.equipe.filter(p => p.fixo || p.email !== extra.email);
+  if (acao === "agenda_aparelho_sair") D.equipe.forEach(p => { p.aparelhos = p.aparelhos.filter(a => a.este || (extra.id ? a.id !== extra.id : p.email !== extra.email)); });
+  if (acao === "agenda_senha_antiga") D.senhaAntiga = !!extra.ligada;
+  const copia = JSON.parse(JSON.stringify(D.equipe));
+  return { ok: true, eu: { email: "voce@exemplo.com", nome: "Você", papel: "admin", senha: false }, senhaAntiga: D.senhaAntiga,
+    papeis: { admin: "Administrador", equipe: "Equipe" }, aparelhos: copia[0].aparelhos, equipe: copia, push: { chave: "", tipos: TIPOS_DEMO, este: null } };
+}
+
+async function abrirConta() {
+  Object.assign(CONTA, { aviso: "", erro: "", secao: "", confirmando: "", editando: "", rascunho: null });
+  CONTA.sub = exemploLigado ? null : await inscricaoAtual();
+  desenharConta();
+  if (!$("#dlgConta").open) $("#dlgConta").showModal();
+  await contaPedir("agenda_conta");
+}
+
+async function contaPedir(acao, extra, msgOk) {
+  if (CONTA.ocupado) return;
+  CONTA.ocupado = true;
+  CONTA.erro = "";
+  if (msgOk) CONTA.aviso = "";
+  desenharConta();
+  try {
+    const d = exemploLigado ? contaDemo(acao, extra || {})
+      : await agendaPedir(acao, { endpoint: CONTA.sub ? CONTA.sub.endpoint : "", ...(extra || {}) });
+    if (semAcesso(d)) return;
+    if (d && d.ok && d.eu) {
+      CONTA.dados = d;
+      if (!exemploLigado && !d.eu.senha) {
+        EU = d.eu;
+        guardarLocal("blincar:eu", JSON.stringify(EU));
+        contaRotulo();
+      }
+      if (msgOk) {
+        CONTA.aviso = msgOk;
+        CONTA.confirmando = "";
+        CONTA.editando = "";
+        CONTA.rascunho = null;
+      }
+    } else CONTA.erro = d && d.erro !== "acao" && d.mensagem ? d.mensagem : MSG_VERSAO;
+  } catch {
+    CONTA.erro = MSG_REDE;
+  } finally {
+    CONTA.ocupado = false;
+  }
+  if ($("#dlgConta").open) desenharConta();
+}
+
+function msgsConta(secao) {
+  if (CONTA.secao !== secao) return [];
+  return [el("p", { class: "aviso-ok", role: "status", ...(CONTA.aviso ? {} : { hidden: "" }) }, CONTA.aviso),
+    el("p", { class: "err", role: "alert", ...(CONTA.erro ? {} : { hidden: "" }) }, CONTA.erro)];
+}
+
+function botaoConta(texto, attrs, classe) {
+  return el("button", { type: "button", class: classe || "mini", ...attrs, ...(CONTA.ocupado ? { disabled: "" } : {}) }, texto);
+}
+
+function usoTexto(dia) {
+  if (!dia) return "";
+  const hoje = hojeAqui();
+  const ontem = (() => { const t = new Date(Date.now() - 864e5); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; })();
+  return dia === hoje ? "hoje" : dia === ontem ? "ontem" : "em " + dm(dia);
+}
+
+function confirmaConta(texto, acao, email) {
+  return el("div", { class: "conta-confirma" }, el("p", {}, texto),
+    el("div", { class: "conta-botoes" }, botaoConta("Sim", { "data-conta": acao, "data-email": email || "" }, "mini perigo-cheio"),
+      botaoConta("Não", { "data-conta": "cancelar" })));
+}
+
+function secaoEu(d) {
+  const eu = d.eu;
+  if (eu.senha) {
+    return el("div", { class: "conta-sec" }, el("h3", {}, "Você entrou com a senha antiga"),
+      el("p", { class: "nota" }, "Com a senha não dá para receber notificações nem ver a equipe. Entre com o seu e-mail: chega um código de 6 números."),
+      el("div", { class: "conta-botoes" }, botaoConta("Entrar com o meu e-mail", { "data-conta": "usar-email" }, "mini mini-forte")));
+  }
+  return el("div", { class: "conta-sec" }, el("div", { class: "conta-linha" },
+    el("div", {}, el("b", {}, eu.nome || eu.email), eu.nome ? el("span", { class: "sub" }, eu.email) : ""),
+    el("span", { class: "selo-papel" }, (d.papeis || {})[eu.papel] || eu.papel)));
+}
+
+function motivoSemPush() {
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return "Este navegador não recebe notificações.";
+  if (!("PushManager" in window) || !("Notification" in window)) {
+    return ehIOS() && !appInstalado()
+      ? "No iPhone, as notificações só funcionam com o app instalado (veja abaixo). Depois abra o painel pelo ícone da Blin Car e ligue aqui."
+      : "Este navegador não recebe notificações. Use o Chrome, o Edge, o Firefox ou o Safari.";
+  }
+  return "";
+}
+
+function secaoNotificacoes(d) {
+  const s = el("div", { class: "conta-sec" }, el("h3", {}, "Notificações neste aparelho"), ...msgsConta("push"));
+  if (d.eu.senha) return s.append(el("p", { class: "nota" }, "Entre com o seu e-mail para receber notificações.")), s;
+  const motivo = exemploLigado ? "" : motivoSemPush();
+  if (motivo) return s.append(el("p", { class: "nota" }, motivo)), s;
+  if (!d.push) return s.append(el("p", { class: "nota" }, MSG_VERSAO)), s;
+  const ligados = d.push.este || [];
+  if (!exemploLigado && Notification.permission === "denied") {
+    s.append(el("p", { class: "aviso" }, "As notificações do painel estão bloqueadas neste navegador. Libere nas configurações do site " +
+      "(no cadeado ao lado do endereço ou em Configurações > Notificações) e toque em Salvar de novo."));
+  }
+  s.append(el("p", { class: "nota" }, ligados.length
+    ? "Ligadas. Marque o que deve avisar aqui:"
+    : "Desligadas. Marque o que deve avisar aqui e toque em Salvar. Os e-mails continuam chegando como antes."));
+  Object.entries(d.push.tipos).forEach(([k, txt]) => s.append(el("label", { class: "marca-tipo" },
+    el("input", { type: "checkbox", "data-tipo": k, ...(ligados.includes(k) ? { checked: "" } : {}), ...(CONTA.ocupado ? { disabled: "" } : {}) }),
+    el("span", {}, txt))));
+  s.append(el("div", { class: "conta-botoes" }, botaoConta("Salvar notificações", { "data-conta": "push-salvar" }, "mini mini-forte"),
+    ligados.length ? botaoConta("Mandar um teste", { "data-conta": "push-teste" }) : ""));
+  return s;
+}
+
+function secaoApp() {
+  const s = el("div", { class: "conta-sec" }, el("h3", {}, "App da Blin Car"));
+  if (appInstalado()) s.append(el("p", { class: "nota" }, "Você está no app instalado."));
+  else if (APP.instalar) {
+    s.append(el("p", { class: "nota" }, "Instale o painel como app: ganha o ícone da Blin Car, abre em tela cheia e recebe as notificações."),
+      el("div", { class: "conta-botoes" }, botaoConta("Instalar o app", { "data-conta": "instalar" }, "mini mini-forte")));
+  } else if (ehIOS()) {
+    s.append(el("p", { class: "nota" }, "Para instalar no iPhone: abra o painel no Safari, toque em Compartilhar (o quadrado com a seta para cima) " +
+      "e em “Adicionar à Tela de Início”."));
+  } else {
+    s.append(el("p", { class: "nota" }, "Para instalar: no Chrome ou no Edge, abra o menu (⋮) e toque em “Instalar app” ou “Adicionar à tela inicial”. " +
+      "No computador, também aparece o botão de instalar na barra de endereço."));
+  }
+  return s;
+}
+
+function linhaAparelho(a) {
+  return el("div", { class: "conta-linha" },
+    el("div", {}, el("span", {}, (a.aparelho || "Aparelho") + (a.este ? " (este)" : "")),
+      el("span", { class: "sub" }, "Entrou " + (a.desde ? "em " + dm(a.desde) + " às " + a.desde.slice(11, 16) : "") + " · usado " + usoTexto(a.uso))),
+    a.este ? "" : botaoConta("Desconectar", { "data-conta": "aparelho-sair", "data-id": a.id }, "mini perigo"));
+}
+
+function secaoAparelhos(d) {
+  return el("div", { class: "conta-sec" }, el("h3", {}, "Seus aparelhos conectados"), ...msgsConta("aparelhos"),
+    el("p", { class: "nota" }, "Perdeu o celular? Desconecte aqui: ele precisa do código do e-mail para entrar de novo."),
+    ...d.aparelhos.map(linhaAparelho));
+}
+
+let idConta = 0;
+function formPessoa(d, p) {
+  const r = !p && CONTA.rascunho ? CONTA.rascunho : p || { email: "", nome: "", papel: "equipe" };
+  const n = ++idConta;
+  const papel = el("select", { id: "contaPapel" + n, name: "papel", ...(p && p.fixo ? { disabled: "" } : {}) },
+    ...Object.entries({ equipe: "Usar o painel (equipe)", admin: "Usar o painel e mudar a equipe (administrador)" })
+      .map(([k, txt]) => el("option", { value: k, ...(r.papel === k ? { selected: "" } : {}) }, txt)));
+  return el("form", { class: "conta-form", "data-conta-form": p ? "editar" : "nova", novalidate: "" },
+    p ? "" : el("h3", {}, "Colocar alguém na equipe"),
+    el("div", { class: "campos" },
+      el("div", { class: "campo" }, el("label", { for: "contaEmail" + n }, "E-mail"),
+        el("input", { id: "contaEmail" + n, name: "email", type: "email", autocomplete: "off", autocapitalize: "off", spellcheck: "false", value: r.email, ...(p ? { readonly: "" } : {}) })),
+      el("div", { class: "campo" }, el("label", { for: "contaNome" + n }, "Nome"),
+        el("input", { id: "contaNome" + n, name: "nome", type: "text", maxlength: "60", autocomplete: "off", value: r.nome || "" })),
+      el("div", { class: "campo" }, el("label", { for: "contaPapel" + n }, "O que pode fazer"), papel)),
+    p && p.fixo ? el("p", { class: "nota" }, "Administrador fixo: está no código da planilha (EMAILS_ADMINISTRADORES).") : "",
+    el("div", { class: "conta-botoes" }, botaoConta(p ? "Salvar" : "Colocar na equipe", { type: "submit" }, "mini mini-forte"),
+      p ? botaoConta("Cancelar", { "data-conta": "cancelar" }) : ""));
+}
+
+function linhaPessoa(d, p) {
+  const n = p.aparelhos.length;
+  const quem = p.nome || p.email;
+  const info = [((d.papeis || {})[p.papel] || p.papel) + (p.fixo ? " fixo" : ""),
+    n ? (n === 1 ? "1 aparelho" : n + " aparelhos") + ", usado " + usoTexto(p.aparelhos[0].uso) : "ainda não entrou"].join(" · ");
+  const linha = el("div", { class: "conta-pessoa" }, el("div", { class: "conta-linha" },
+    el("div", {}, el("b", {}, quem), p.nome ? el("span", { class: "sub" }, p.email) : "", el("span", { class: "sub" }, info)),
+    el("div", { class: "conta-botoes" },
+      botaoConta("Editar", { "data-conta": "editar", "data-email": p.email, "aria-expanded": String(CONTA.editando === p.email) }),
+      n && p.email !== d.eu.email ? botaoConta("Desconectar", { "data-conta": "desconectar", "data-email": p.email }) : "",
+      p.fixo ? "" : botaoConta("Tirar", { "data-conta": "tirar", "data-email": p.email }, "mini perigo"))));
+  if (CONTA.confirmando === "tirar:" + p.email) linha.append(confirmaConta(`Tirar ${quem} da equipe? Os aparelhos saem na hora e o e-mail para de entrar.`, "tirar-sim", p.email));
+  if (CONTA.confirmando === "desconectar:" + p.email) {
+    linha.append(confirmaConta(`Desconectar ${n === 1 ? "o aparelho" : "os " + n + " aparelhos"} de ${quem}? Para voltar, precisa entrar de novo com o código do e-mail.`, "desconectar-sim", p.email));
+  }
+  if (CONTA.editando === p.email) linha.append(formPessoa(d, p));
+  return linha;
+}
+
+function secaoEquipe(d) {
+  return el("div", { class: "conta-sec" }, el("h3", {}, "Equipe"),
+    el("p", { class: "nota" }, "Só quem está aqui entra no painel, cada um com o próprio e-mail (chega um código de 6 números). Administrador também muda a equipe."),
+    ...d.equipe.map(p => linhaPessoa(d, p)), ...msgsConta("equipe"), formPessoa(d, null));
+}
+
+function secaoSenhaAntiga(d) {
+  const s = el("div", { class: "conta-sec" }, el("h3", {}, "Senha antiga do painel"), ...msgsConta("senha"));
+  if (!d.senhaAntiga) {
+    return s.append(el("p", { class: "nota" }, "Desligada: só entra quem está na equipe, com o código do e-mail."),
+      el("div", { class: "conta-botoes" }, botaoConta("Ligar de novo", { "data-conta": "senha-ligar" }))), s;
+  }
+  s.append(el("p", { class: "nota" }, "Ainda funciona: quem souber a senha entra sem e-mail. Quando todos já estiverem entrando com o e-mail, desligue para ficar mais seguro."));
+  s.append(CONTA.confirmando === "senha"
+    ? confirmaConta("Desligar a senha antiga? Quem ainda entra com ela vai precisar entrar com o e-mail.", "senha-desligar")
+    : el("div", { class: "conta-botoes" }, botaoConta("Desligar a senha antiga", { "data-conta": "senha" }, "mini perigo")));
+  return s;
+}
+
+function desenharConta() {
+  const d = CONTA.dados;
+  const partes = [
+    el("div", { class: "dlg-topo" },
+      el("div", {}, el("h2", { id: "contaTitulo" }, "Sua conta"),
+        el("p", { class: "sub" }, exemploLigado ? "Exemplo: nada aqui é de verdade." : "Quem entra no painel, os seus aparelhos e as notificações.")),
+      el("button", { type: "button", class: "mini", "data-conta": "fechar" }, "Fechar")),
+    ...msgsConta("")
+  ];
+  if (d) {
+    partes.push(secaoEu(d), secaoNotificacoes(d), secaoApp());
+    if (d.aparelhos) partes.push(secaoAparelhos(d));
+    if (d.equipe) partes.push(secaoEquipe(d), secaoSenhaAntiga(d));
+  } else partes.push(el("p", { class: "sub" }, CONTA.ocupado ? "Carregando…" : ""), secaoApp());
+  partes.push(el("div", { class: "conta-sec conta-linha" },
+    el("a", { class: "link", href: "../", target: "_blank", rel: "noopener" }, "Ver o site"),
+    botaoConta(exemploLigado ? "Sair do exemplo" : "Sair deste aparelho", { "data-conta": "sair" }, "mini perigo")));
+  $("#contaCorpo").replaceChildren(...partes);
+}
+
+async function salvarNotificacoes() {
+  const tipos = [...$("#dlgConta").querySelectorAll("[data-tipo]")].filter(c => c.checked).map(c => c.dataset.tipo);
+  if (exemploLigado) {
+    CONTA.aviso = "No exemplo, nada é ligado de verdade.";
+    return desenharConta();
+  }
+  const d = CONTA.dados;
+  if (!d || !d.push || CONTA.ocupado) return;
+  if (!tipos.length) {
+    const sub = await inscricaoAtual();
+    guardarLocal("blincar:pushTipos", null);
+    await guardarCfgApp({ tipos: [] });
+    if (sub) {
+      await contaPedir("agenda_push_cancelar", { endpoint: sub.endpoint });
+      try { await sub.unsubscribe(); } catch {}
+    }
+    CONTA.sub = null;
+    return contaPedir("agenda_conta", {}, "Notificações desligadas neste aparelho.");
+  }
+  CONTA.ocupado = true;
+  CONTA.erro = "";
+  CONTA.aviso = "";
+  desenharConta();
+  let pronto = false;
+  try {
+    if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") {
+      CONTA.erro = "O navegador não deixou mostrar notificações. Toque em Permitir quando ele perguntar (ou libere nas configurações do site).";
+    } else {
+      const sub = await inscrever(d.push.chave);
+      const r = await agendaPedir("agenda_push_inscrever", { inscricao: sub.toJSON(), tipos, aparelho: nomeAparelho() });
+      if (semAcesso(r)) return;
+      if (r && r.ok) {
+        guardarLocal("blincar:pushTipos", JSON.stringify(r.tipos));
+        await guardarCfgApp({ tipos: r.tipos, chave: d.push.chave, aparelho: nomeAparelho(), desde: (r.agora || Date.now()) - 1000 });
+        CONTA.sub = sub;
+        pronto = true;
+      } else CONTA.erro = r && r.mensagem ? r.mensagem : MSG_VERSAO;
+    }
+  } catch (e) {
+    CONTA.erro = "Não deu para ligar as notificações neste navegador" + (e && e.message ? ` (${e.message})` : "") + ".";
+  } finally {
+    CONTA.ocupado = false;
+  }
+  if (pronto) return contaPedir("agenda_conta", {}, "Pronto: as notificações vão chegar neste aparelho. Toque em “Mandar um teste” para conferir.");
+  if ($("#dlgConta").open) desenharConta();
+}
+
+async function testarNotificacao() {
+  const sub = await inscricaoAtual();
+  if (!sub) {
+    CONTA.erro = "Ligue as notificações deste aparelho primeiro.";
+    return desenharConta();
+  }
+  CONTA.ocupado = true;
+  CONTA.erro = "";
+  CONTA.aviso = "";
+  desenharConta();
+  try {
+    const r = await agendaPedir("agenda_push_teste", { endpoint: sub.endpoint });
+    if (semAcesso(r)) return;
+    if (r && r.ok && r.codigo >= 200 && r.codigo < 300) CONTA.aviso = "Teste mandado. A notificação chega em alguns segundos.";
+    else if (r && r.ok) CONTA.erro = `O serviço de notificações do navegador recusou (código ${r.codigo}). Desmarque tudo, salve e ligue de novo.`;
+    else CONTA.erro = r && r.mensagem ? r.mensagem : MSG_VERSAO;
+  } catch {
+    CONTA.erro = MSG_REDE;
+  } finally {
+    CONTA.ocupado = false;
+  }
+  if ($("#dlgConta").open) desenharConta();
+}
+
+$("#conta").addEventListener("click", abrirConta);
+$("#dlgConta").addEventListener("click", e => {
+  if (e.target === $("#dlgConta")) return $("#dlgConta").close();
+  const b = e.target.closest("[data-conta]");
+  if (!b || b.disabled) return;
+  const acao = b.dataset.conta, email = b.dataset.email || "";
+  if (acao === "fechar") return $("#dlgConta").close();
+  const secao = /^push/.test(acao) ? "push" : acao === "aparelho-sair" ? "aparelhos" : /^senha/.test(acao) ? "senha"
+    : /^(tirar|desconectar|editar|cancelar)/.test(acao) ? "equipe" : "";
+  if (secao !== CONTA.secao) Object.assign(CONTA, { secao, aviso: "", erro: "" });
+  if (acao === "cancelar") {
+    CONTA.confirmando = "";
+    CONTA.editando = "";
+    return desenharConta();
+  }
+  if (acao === "editar") {
+    CONTA.editando = CONTA.editando === email ? "" : email;
+    CONTA.confirmando = "";
+    return desenharConta();
+  }
+  if (acao === "tirar" || acao === "desconectar" || acao === "senha") {
+    CONTA.confirmando = acao === "senha" ? "senha" : acao + ":" + email;
+    CONTA.editando = "";
+    return desenharConta();
+  }
+  if (acao === "tirar-sim") return contaPedir("agenda_equipe_tirar", { email }, "Pronto: saiu da equipe.");
+  if (acao === "desconectar-sim") return contaPedir("agenda_aparelho_sair", { email }, "Pronto: aparelhos desconectados.");
+  if (acao === "aparelho-sair") return contaPedir("agenda_aparelho_sair", { id: b.dataset.id }, "Pronto: aparelho desconectado.");
+  if (acao === "senha-desligar") return contaPedir("agenda_senha_antiga", { ligada: false }, "A senha antiga foi desligada.");
+  if (acao === "senha-ligar") return contaPedir("agenda_senha_antiga", { ligada: true }, "A senha antiga voltou a funcionar.");
+  if (acao === "push-salvar") return salvarNotificacoes();
+  if (acao === "push-teste") return testarNotificacao();
+  if (acao === "instalar") return instalarApp();
+  if (acao === "usar-email" || acao === "sair") {
+    $("#dlgConta").close();
+    return sairDoAparelho();
+  }
+});
+$("#dlgConta").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  const pessoa = { email: f.elements.email.value.trim().toLowerCase(), nome: f.elements.nome.value.trim(), papel: f.elements.papel.value };
+  const nova = f.dataset.contaForm === "nova";
+  if (nova) CONTA.rascunho = pessoa;
+  CONTA.secao = "equipe";
+  if (!EMAIL_OK.test(pessoa.email)) {
+    CONTA.erro = "Digite um e-mail válido.";
+    return desenharConta();
+  }
+  contaPedir("agenda_equipe_salvar", { pessoa }, nova ? `Pronto: ${pessoa.nome || pessoa.email} já pode entrar com o e-mail ${pessoa.email}.` : "Salvo.");
+});
+$("#dlgConta").addEventListener("close", () => {
+  CONTA.confirmando = "";
+  CONTA.editando = "";
+});
+
 /* ---------- Início ---------- */
 
+loginModo("email");
 if (!URL_METRICAS) {
   $("#semPlanilha").hidden = false;
-  $("#senha").disabled = true;
-  $("#entrar").disabled = true;
-} else if (senha) {
+  ["#email", "#senha", "#entrar", "#usarSenha"].forEach(x => { $(x).disabled = true; });
+} else if (acesso || senha) {
   mostrarPainel();
 }
+prepararApp(false);
 </script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Blin Car · Painel",
+  "short_name": "Blin Car",
+  "description": "Painel da equipe da Blin Car: agenda, carros recebidos, câmera e métricas do site.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1012",
+  "theme_color": "#0f1012",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "../icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icone-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Recebidos", "short_name": "Recebidos", "url": "./#recebidos", "icons": [{ "src": "icone-app-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Agenda", "short_name": "Agenda", "url": "./#agenda", "icons": [{ "src": "icone-app-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Câmera", "short_name": "Câmera", "url": "./#camera", "icons": [{ "src": "icone-app-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
