@@ -569,11 +569,19 @@ input[type=email],.codigo-in{width:100%;font:400 16px/1.4 var(--body);color:var(
 .conta-linha > div{display:grid;gap:2px;min-width:0}
 .conta-linha .sub,.conta-linha b{overflow-wrap:anywhere}
 .conta-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.conta-pessoa{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.conta-pessoa,.email-pessoa{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
 .conta-form{display:grid;gap:12px}
 .conta-confirma{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:var(--lotado-bg)}
 .conta-confirma p{margin:0;font-size:.9375rem}
 .selo-papel{font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.email-quem{display:grid;gap:2px;min-width:0}
+.email-quem b{font-size:1.0625rem;overflow-wrap:anywhere}
+.email-quem .sub{overflow-wrap:anywhere}
+.email-estado{margin:0;font-size:.875rem;line-height:1.4}
+.email-estado.ok{color:var(--ok-fg)}
+.email-estado.pausado{color:var(--pend-fg);font-weight:600}
+.email-estado.testando,.email-estado.desligado{color:var(--muted)}
+.email-alerta{margin:0;padding:10px 12px;border-radius:10px;background:var(--pend-bg);color:var(--pend-fg);font-size:.875rem;font-weight:600}
 .marca-tipo{display:flex;gap:10px;align-items:flex-start;font-size:.9375rem;cursor:pointer}
 .marca-tipo input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--red);flex:none}
 #instalar,#conta{display:inline-flex}
@@ -6182,6 +6190,7 @@ function contaDemo(acao, extra) {
   const hoje = hojeAqui();
   const D = DEMO_CONTA || (DEMO_CONTA = {
     senhaAntiga: true,
+    mail: { "socio@exemplo.com": "pausado" },
     equipe: [
       { email: "voce@exemplo.com", nome: "Você", papel: "admin", fixo: true, aparelhos: [{ id: "a1", aparelho: nomeAparelho(), desde: hoje + " 08:10", uso: hoje, este: true }] },
       { email: "socio@exemplo.com", nome: "Sócio", papel: "admin", fixo: true, aparelhos: [{ id: "a2", aparelho: "Android · app", desde: hoje + " 07:55", uso: hoje, este: false }] },
@@ -6197,9 +6206,17 @@ function contaDemo(acao, extra) {
   if (acao === "agenda_equipe_tirar") D.equipe = D.equipe.filter(p => p.fixo || p.email !== extra.email);
   if (acao === "agenda_aparelho_sair") D.equipe.forEach(p => { p.aparelhos = p.aparelhos.filter(a => a.este || (extra.id ? a.id !== extra.id : p.email !== extra.email)); });
   if (acao === "agenda_senha_antiga") D.senhaAntiga = !!extra.ligada;
+  if (acao === "agenda_email_pessoa") D.mail[extra.email] = extra.ligado ? "ok" : "desligado";
+  if (acao === "agenda_email_retomar") D.mail[extra.email] = "testando";
   const copia = JSON.parse(JSON.stringify(D.equipe));
+  const dia = n => { const x = new Date(Date.now() + n * 864e5); return `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`; };
+  const agora = new Date();
+  const emails = { resta: 64, reserva: 20, falha: null, conferido: { em: hoje + " 08:00", erro: "", dia: hoje, limpos: 3 },
+    pessoas: D.equipe.filter(p => p.fixo).map(p => ({ email: p.email, nome: p.nome, estado: D.mail[p.email] || "ok",
+      motivo: p.email === "socio@exemplo.com" ? "caixa de entrada cheia" : "", desde: dia(-1) + " 18:20", ultimo: hoje + " 07:40",
+      ate: dia(1) + " 07:40", voltou: `${hoje} ${pad2(agora.getHours())}:${pad2(agora.getMinutes())}`, pediu: true })) };
   return { ok: true, eu: { email: "voce@exemplo.com", nome: "Você", papel: "admin", senha: false }, senhaAntiga: D.senhaAntiga,
-    papeis: { admin: "Administrador", equipe: "Equipe" }, aparelhos: copia[0].aparelhos, equipe: copia, push: { chave: "", tipos: TIPOS_DEMO, este: null } };
+    papeis: { admin: "Administrador", equipe: "Equipe" }, aparelhos: copia[0].aparelhos, equipe: copia, emails, push: { chave: "", tipos: TIPOS_DEMO, este: null } };
 }
 
 async function abrirConta() {
@@ -6383,6 +6400,55 @@ function secaoEquipe(d) {
     ...d.equipe.map(p => linhaPessoa(d, p)), ...msgsConta("equipe"), formPessoa(d, null));
 }
 
+const quandoTxt = s => (s ? `${dm(s)} às ${s.slice(11, 16)}` : "");
+
+function linhaEmail(p) {
+  const txt = {
+    ok: "Recebendo os avisos por e-mail.",
+    pausado: `Pausado: ${p.motivo || "o Gmail devolveu"}. Sem receber desde ${quandoTxt(p.desde)}; tenta de novo sozinho em ${quandoTxt(p.ate)}.`,
+    testando: p.pediu ? `Voltou a mandar em ${quandoTxt(p.voltou)}. Se o Gmail devolver de novo, pausa sozinho.`
+      : `Mandando de novo desde ${quandoTxt(p.voltou)}${p.motivo ? " (estava com " + p.motivo + ")" : ""}. Se o Gmail devolver de novo, pausa sozinho.`,
+    desligado: "Desligado: não recebe os avisos por e-mail. As notificações do app continuam."
+  }[p.estado] || "";
+  return el("div", { class: "email-pessoa" },
+    el("div", { class: "email-quem" }, el("b", {}, p.nome || p.email), p.nome ? el("span", { class: "sub" }, p.email) : "",
+      el("p", { class: "email-estado " + p.estado }, txt)),
+    el("div", { class: "conta-botoes" },
+      p.estado === "pausado" ? botaoConta("Tentar de novo agora", { "data-conta": "email-retomar", "data-email": p.email }) : "",
+      p.estado === "desligado" ? botaoConta("Voltar a mandar", { "data-conta": "email-ligar", "data-email": p.email })
+        : botaoConta("Parar os e-mails", { "data-conta": "email-desligar", "data-email": p.email })));
+}
+
+function secaoEmails(d) {
+  const m = d.emails, conf = m.conferido;
+  const s = el("div", { class: "conta-sec", "data-secao": "emails" }, el("h3", {}, "Avisos por e-mail"),
+    el("p", { class: "nota" }, "Vão para o dono da planilha e os administradores fixos. Se o Gmail devolver (caixa de entrada cheia, e-mail que não existe), " +
+      "a planilha para de mandar só para aquele e-mail, manda os “não entregue” para a lixeira e tenta de novo sozinha no dia seguinte."));
+  if (!conf || conf.erro) {
+    s.append(el("p", { class: "email-alerta" }, "A planilha ainda não lê os e-mails devolvidos. No computador, abra a planilha, vá em Extensões > Apps Script, " +
+      "escolha configurar, toque em Executar e autorize o acesso ao Gmail."));
+  }
+  s.append(...msgsConta("emails"), ...m.pessoas.map(linhaEmail));
+  const notas = [];
+  if (typeof m.resta === "number") {
+    notas.push(`Agora a conta Google ainda pode mandar e-mail para ${m.resta} ${m.resta === 1 ? "pessoa" : "pessoas"} (cada pessoa de cada e-mail conta uma; o limite volta em até 24 horas). ` +
+      `Quando sobrarem ${m.reserva}, os avisos da equipe param de ir por e-mail, para não faltar para os clientes. O app continua avisando.`);
+  }
+  if (m.falha) {
+    const q = quandoTxt(m.falha.em);
+    notas.push({
+      reserva: `Em ${q}, um aviso da equipe foi só pelo app: o resto do limite de e-mails ficou para os clientes.`,
+      limite: `Em ${q}, o Google não deixou mandar e-mail: acabou o limite.`,
+      erro: `Em ${q}, um e-mail não saiu (${m.falha.erro || "erro do Gmail"}).`
+    }[m.falha.tipo] || "");
+  }
+  if (conf && !conf.erro && conf.limpos && conf.dia === hojeAqui()) {
+    notas.push(`Hoje ${conf.limpos === 1 ? "1 “não entregue” foi" : conf.limpos + " “não entregue” foram"} para a lixeira do Gmail.`);
+  }
+  notas.filter(Boolean).forEach(x => s.append(el("p", { class: "nota" }, x)));
+  return s;
+}
+
 function secaoSenhaAntiga(d) {
   const s = el("div", { class: "conta-sec" }, el("h3", {}, "Senha antiga do painel"), ...msgsConta("senha"));
   if (!d.senhaAntiga) {
@@ -6408,7 +6474,7 @@ function desenharConta() {
   if (d) {
     partes.push(secaoEu(d), secaoNotificacoes(d), secaoApp());
     if (d.aparelhos) partes.push(secaoAparelhos(d));
-    if (d.equipe) partes.push(secaoEquipe(d), secaoSenhaAntiga(d));
+    if (d.equipe) partes.push(secaoEquipe(d), ...(d.emails ? [secaoEmails(d)] : []), secaoSenhaAntiga(d));
   } else partes.push(el("p", { class: "sub" }, CONTA.ocupado ? "Carregando…" : ""), secaoApp());
   partes.push(el("div", { class: "conta-sec conta-linha" },
     el("a", { class: "link", href: "../", target: "_blank", rel: "noopener" }, "Ver o site"),
@@ -6494,7 +6560,7 @@ $("#dlgConta").addEventListener("click", e => {
   if (!b || b.disabled) return;
   const acao = b.dataset.conta, email = b.dataset.email || "";
   if (acao === "fechar") return $("#dlgConta").close();
-  const secao = /^push/.test(acao) ? "push" : acao === "aparelho-sair" ? "aparelhos" : /^senha/.test(acao) ? "senha"
+  const secao = /^push/.test(acao) ? "push" : acao === "aparelho-sair" ? "aparelhos" : /^senha/.test(acao) ? "senha" : /^email-/.test(acao) ? "emails"
     : /^(tirar|desconectar|editar|cancelar)/.test(acao) ? "equipe" : "";
   if (secao !== CONTA.secao) Object.assign(CONTA, { secao, aviso: "", erro: "" });
   if (acao === "cancelar") {
@@ -6517,6 +6583,9 @@ $("#dlgConta").addEventListener("click", e => {
   if (acao === "aparelho-sair") return contaPedir("agenda_aparelho_sair", { id: b.dataset.id }, "Pronto: aparelho desconectado.");
   if (acao === "senha-desligar") return contaPedir("agenda_senha_antiga", { ligada: false }, "A senha antiga foi desligada.");
   if (acao === "senha-ligar") return contaPedir("agenda_senha_antiga", { ligada: true }, "A senha antiga voltou a funcionar.");
+  if (acao === "email-retomar") return contaPedir("agenda_email_retomar", { email }, "Pronto: o próximo aviso vai para esse e-mail. Se o Gmail devolver de novo, pausa sozinho.");
+  if (acao === "email-desligar") return contaPedir("agenda_email_pessoa", { email, ligado: false }, "Pronto: os avisos por e-mail pararam para esse e-mail.");
+  if (acao === "email-ligar") return contaPedir("agenda_email_pessoa", { email, ligado: true }, "Pronto: os avisos por e-mail voltaram.");
   if (acao === "push-salvar") return salvarNotificacoes();
   if (acao === "push-teste") return testarNotificacao();
   if (acao === "instalar") return instalarApp();
